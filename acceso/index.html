@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · Mi Judo</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="acceso.css">
+  <script src="cuentas.js" defer></script>
+  <script src="login.js" defer></script>
+</head>
+<body class="pagina-acceso">
+  <main class="acceso-contenedor">
+    <a class="brand" href="../index.html"><img class="club-logo" src="../logo-ju-goka.webp" width="46" height="46" alt=""><span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka</small></span></a>
+    <section class="catalog-card" aria-labelledby="titulo-acceso">
+      <h1 id="titulo-acceso">Iniciar sesión</h1>
+      <p class="perfil-demo" id="nota-demo">Acceso de prueba. Utiliza las cuentas de ejemplo.</p>
+      <form class="club-form" id="form-acceso-club" aria-describedby="nota-demo">
+        <label>Correo electrónico<input name="email" type="email" class="catalog-input" autocomplete="username" required></label>
+        <label>Contraseña<input name="clave" type="password" class="catalog-input" autocomplete="current-password" required></label>
+        <button class="button button-dark" type="submit">Entrar en Mi Judo</button>
+      </form>
+      <p id="aviso-acceso" role="status"></p>
+      <details>
+        <summary>Cuentas de prueba</summary>
+        <p>Selecciona una cuenta para rellenar el formulario.</p>
+        <ul class="fichas-list" id="cuentas-prueba"></ul>
+      </details>
+      <p><a class="text-button" href="../index.html">Volver a Mi Judo</a></p>
+    </section>
+  </main>
+</body>
+</html>

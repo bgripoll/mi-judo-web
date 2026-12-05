@@ -1,0 +1,14 @@
+{
+  "name": "Mi Judo · Guía de estudio",
+  "short_name": "Mi Judo",
+  "description": "Guía personal para repasar el programa de judo por grados.",
+  "lang": "es-ES",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#101a27",
+  "icons": [
+    {"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

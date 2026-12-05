@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis alumnos · Mi Judo</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="profesor.css">
+  <script src="../acceso/cuentas.js" defer></script>
+  <script src="../acceso-estudio.js" defer></script>
+  <script src="datos.js" defer></script>
+  <script src="profesor.js" defer></script>
+</head>
+<body class="docencia">
+  <header class="topbar">
+    <a class="brand" href="../index.html"><img class="club-logo" src="../logo-ju-goka.webp" width="46" height="46" alt=""><span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka</small></span></a>
+    <a class="text-button" href="../index.html">Volver a mi estudio</a>
+  </header>
+  <main class="page-wrap">
+    <p class="perfil-demo" id="modo-fichas">Prototipo de profesor · Datos ficticios</p>
+    <section id="alumnos" class="catalog-card" aria-labelledby="titulo-alumnos">
+      <h1 id="titulo-alumnos">Mis alumnos</h1>
+      <label for="buscar-alumno">Buscar por nombre o apellidos</label>
+      <input id="buscar-alumno" class="catalog-input" type="search" autocomplete="off">
+      <ul id="lista-alumnos" class="fichas-list"></ul>
+      <p id="sin-resultados" hidden>No hay alumnos que coincidan.</p>
+    </section>
+    <section id="ficha-alumno" hidden aria-labelledby="nombre-alumno">
+      <button type="button" class="text-button" id="volver">← Mis alumnos</button>
+      <header class="catalog-card">
+        <h1 id="nombre-alumno" tabindex="-1"></h1>
+        <p id="grado-actual"></p>
+        <p id="estado-actual"></p>
+      </header>
+      <section class="catalog-card">
+        <h2>Acceso al programa</h2>
+        <form id="form-acceso">
+          <label>Contenido disponible<select name="alcance"></select></label>
+          <button class="button button-dark" type="submit">Guardar acceso</button>
+        </form>
+        <a class="text-button" id="vista-alumno">Previsualizar como alumno</a>
+      </section>
+      <div class="perfil-cuadricula">
+        <section class="catalog-card">
+          <h2>Grados aprobados</h2>
+          <ol id="lista-grados" class="perfil-historial"></ol>
+          <details id="detalle-grado">
+            <summary>Registrar grado</summary>
+            <form id="form-grado">
+              <label>Grado<select name="grado" required></select></label>
+              <label>Fecha de aprobación<input type="date" name="fecha" required></label>
+              <button class="button button-dark" type="submit">Guardar grado</button>
+            </form>
+          </details>
+        </section>
+        <section class="catalog-card">
+          <h2>Temporadas federadas</h2>
+          <ol id="lista-temporadas" class="perfil-historial"></ol>
+          <details id="detalle-temporada">
+            <summary>Actualizar temporada</summary>
+            <form id="form-temporada">
+              <label>Año de inicio de la temporada<input type="number" name="inicio" min="1900" max="2099" step="1" required></label>
+              <label>Federación<input name="federacion" required maxlength="100"></label>
+              <label>Estado<select name="estado"><option>Pendiente</option><option>Confirmada</option><option>Baja</option></select></label>
+              <label>Número de licencia<input name="licencia" maxlength="60"></label>
+              <button class="button button-dark" type="submit">Guardar temporada</button>
+            </form>
+          </details>
+        </section>
+      </div>
+    </section>
+    <p id="aviso" role="status"></p>
+  </main>
+</body>
+</html>

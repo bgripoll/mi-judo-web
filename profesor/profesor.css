@@ -1,0 +1,11 @@
+.docencia{padding-bottom:32px}
+.docencia [hidden]{display:none}
+.docencia form{display:grid;gap:12px;margin-block:12px}
+.docencia form label{display:grid;gap:4px}
+.docencia form input,.docencia form select{
+  width:100%;min-height:44px;padding:8px;
+  border:1px solid #75808c;border-radius:8px;background:#fff;color:var(--ink);font:inherit
+}
+.docencia details{margin-top:12px}
+.docencia summary{cursor:pointer;min-height:44px;display:list-item;padding-block:10px;font-weight:650}
+.docencia #aviso{font-weight:650}

@@ -1,0 +1,6 @@
+.pagina-acceso{padding:24px 16px}
+.acceso-contenedor{width:min(100%,440px);margin:clamp(0px,5vh,48px) auto}
+.acceso-contenedor>.brand{display:inline-flex;margin-bottom:16px}
+.acceso-contenedor h1{margin-top:0}
+.acceso-contenedor .catalog-input{min-height:44px}
+.acceso-contenedor summary{cursor:pointer;min-height:44px;padding-block:10px}
