@@ -2,6 +2,7 @@
 
 const claveContenidosClub = "mi-judo-contenido-demo-v1";
 function leerContenidoClub(seccion, id) {
+  if(window.miJudoSesionReal)return null;
   try {
     const cambios = JSON.parse(localStorage.getItem(claveContenidosClub));
     const texto = cambios?.[seccion]?.[id];
@@ -19,6 +20,7 @@ function guardarContenidoClub(seccion, id, texto) {
 }
 
 function cambiosFichaClub(seccion, id) {
+  if(window.miJudoSesionReal)return {};
   try {
     const cambios = JSON.parse(localStorage.getItem(claveContenidosClub))?.[seccion]?.[id];
     if (typeof cambios === "string") return {facil:cambios};
@@ -38,7 +40,7 @@ function urlCitaClub(valor) {
 function citasDelClub() {
   try {
     const guardadas = JSON.parse(localStorage.getItem("mi-judo-citas-demo-v1"));
-    if (Array.isArray(guardadas)) return guardadas;
+    if (!window.miJudoSesionReal && Array.isArray(guardadas)) return guardadas;
   } catch {
     // Si no se puede leer el listado, se usan las citas de la aplicación.
   }

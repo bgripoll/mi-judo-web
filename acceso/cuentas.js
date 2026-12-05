@@ -35,6 +35,7 @@ function iniciarSesionClub(correo, clave){
   return {cuenta};
 }
 function sesionClub(){
+  if(window.miJudoSesionReal)return null;
   try {
     const id=sessionStorage.getItem(claveSesionClub);
     return cuentasClub().find(cuenta=>cuenta.id===id&&cuenta.autorizada)||null;

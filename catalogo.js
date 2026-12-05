@@ -4279,7 +4279,13 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   sesionOral=null;
   prueba=null;
   sesionTest=null;
-  if(pagina==="perfil"){
+  if(pagina==="perfil"&&window.miJudoSesionReal){
+    const perfil=window.miJudoSesionReal;
+    contenido='<section class="catalog-card"><h2>'+escapeHTML(perfil.cuenta.nombre)+'</h2><p>'+
+      escapeHTML(perfil.roles.map(rol=>rolesClub[rol]||rol).join(" · "))+
+      '</p><p>El acceso de la cuenta está verificado. La ficha y las operaciones del club se incorporarán al conectar sus pantallas.</p></section>';
+  }
+  if(pagina==="perfil"&&!window.miJudoSesionReal){
     const perfil=accesoEstudio?{
       nombre:accesoEstudio.nombre,apellidos:"",contacto:{},documento:{},
       grados:accesoEstudio.grados.map(grado=>({...grado,origen:"Aprobado en el club"})),
@@ -4292,7 +4298,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
   if(pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
   if(edicionClubActiva&&!accesoEstudio)contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
-  if(accesoEstudio){
+  if(accesoEstudio&&!window.miJudoSesionReal){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
   estudio.innerHTML=pagina==="inicio"?contenido:`<header class="study-head" ${g?`style="background:${g.color};color:${g.grupo==="dan"?"#fff":"#10202c"}"`:""}><h1>${titulo}</h1></header>${contenido}`;
@@ -4673,6 +4679,7 @@ try {
   const guardado = JSON.parse(almacenEstudio.getItem("mi-judo-ultimo-grado"));
   if(guardado && gradoVisible(guardado.grado) && tienePrograma(grados[guardado.grado]) && bloquesGrado(guardado.grado)[guardado.bloque]?.length) ultimo=guardado;
 } catch {}
+if(!window.miJudoSesionReal){
 document.querySelector("[data-modo-profesor]").hidden=Boolean(accesoEstudio)||!puedeAbrirDocencia();
 document.querySelector("[data-modo-admin]").hidden=Boolean(accesoEstudio)||!puedeGestionarClub();
 document.querySelector("[data-entrar-club]").hidden=Boolean(sesionClub());
@@ -4682,5 +4689,6 @@ salidaClub.addEventListener("click",()=>{
   cerrarSesionClub();
   location.replace("index.html");
 });
+}
 consolidarFichas(state);
 mostrar("inicio");
