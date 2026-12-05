@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitar registro · Mi Judo</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="acceso.css">
+  <script src="../vendor/supabase-2.120.0.js" defer></script>
+  <script src="supabase-club.js" defer></script>
+  <script src="registro.js" defer></script>
+</head>
+<body class="pagina-acceso">
+  <main class="acceso-contenedor acceso-registro">
+    <a class="brand" href="index.html"><img class="club-logo" src="../logo-ju-goka.webp" width="46" height="46" alt=""><span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka</small></span></a>
+    <section class="catalog-card">
+      <h1>Solicitar registro</h1>
+      <p>Confirma tu correo y completa la ficha. El club tendrá que aprobarla para que puedas entrar.</p>
+      <form class="club-form" id="crear-cuenta" hidden>
+        <label>Correo de acceso<input class="catalog-input" name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Contraseña<input class="catalog-input" name="clave" type="password" minlength="12" autocomplete="new-password" required></label>
+        <button class="button button-dark" type="submit">Crear cuenta y confirmar correo</button>
+      </form>
+      <form class="club-form" id="solicitud-alumno" hidden>
+        <fieldset><legend>Datos del alumno</legend>
+          <label>Nombre<input class="catalog-input" name="nombre" maxlength="100" required></label>
+          <label>Apellidos<input class="catalog-input" name="apellidos" maxlength="160" required></label>
+          <label>Fecha de nacimiento<input class="catalog-input" name="nacimiento" type="date" required></label>
+          <label>Tipo de documento<select name="tipo_documento"><option>DNI</option><option>NIE</option><option>Pasaporte</option></select></label>
+          <label>Número de documento<input class="catalog-input" name="documento" maxlength="50" required></label>
+          <label>Teléfono de contacto<input class="catalog-input" type="tel" name="telefono" maxlength="40" required></label>
+          <label>Correo de contacto (si es distinto del de acceso)<input class="catalog-input" type="email" name="correo_contacto" maxlength="254"></label>
+        </fieldset>
+        <fieldset id="datos-responsable" hidden><legend>Persona responsable del menor</legend>
+          <label>Nombre y apellidos<input class="catalog-input" name="responsable" maxlength="160"></label>
+          <label>Relación con el alumno<input class="catalog-input" name="relacion" maxlength="80"></label>
+          <label>Teléfono<input class="catalog-input" type="tel" name="telefono_responsable" maxlength="40"></label>
+          <label>Correo<input class="catalog-input" type="email" name="correo_responsable" maxlength="254"></label>
+        </fieldset>
+        <fieldset><legend>Trayectoria en judo (si procede)</legend>
+          <label>Grado aprobado<input class="catalog-input" name="grado" maxlength="60"></label>
+          <label>Fecha de aprobación<input class="catalog-input" type="date" name="fecha_grado"></label>
+          <label>Historial de grados<textarea class="catalog-input" name="historial_grados" rows="3" maxlength="1500"></textarea></label>
+          <label>Temporadas federadas, federación y número de licencia<textarea class="catalog-input" name="temporadas" rows="3" maxlength="1500"></textarea></label>
+          <label>Profesor del club<input class="catalog-input" name="profesor" maxlength="120"></label>
+        </fieldset>
+        <button class="button button-dark" type="submit">Enviar solicitud al club</button>
+      </form>
+      <p id="estado-registro" role="status">Comprobando acceso…</p>
+      <p><a class="text-button" href="index.html">Ir a iniciar sesión</a></p>
+    </section>
+  </main>
+</body>
+</html>

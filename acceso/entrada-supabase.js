@@ -1,12 +1,12 @@
 "use strict";
 
 const zonaEntradaClub=document.getElementById("page-explorar");
-const scriptsEstudio=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/contenidos.js","admin/panel.js","profesor/datos.js","admin/gestion.js","catalogo.js"];
+const scriptsEstudio=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/contenidos.js","admin/panel.js","profesor/datos.js","admin/gestion.js","admin/gestion-supabase.js","catalogo.js"];
 
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.0.0-beta.7";
+    script.src=ruta+"?v=2.0.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -36,6 +36,11 @@ async function abrirMiJudo(){
       return;
     }
     for(const ruta of scriptsEstudio)await cargarScriptClub(ruta);
+    const gestion=document.querySelector("[data-modo-admin]");
+    if(puedeEnsenarSupabase()){
+      gestion.hidden=false;
+      if(!puedeAdministrarSupabase())gestion.textContent="Mis alumnos";
+    }
     if("serviceWorker" in navigator && location.protocol.startsWith("http"))
       navigator.serviceWorker.register("./sw.js").catch(()=>{});
   } catch {

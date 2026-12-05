@@ -14,7 +14,7 @@ async function cuentaSupabaseClub(){
   const [cuenta, roles, ficha] = await Promise.all([
     clienteClub.from("cuentas_club").select("usuario,nombre,autorizada").eq("usuario",user.id).maybeSingle(),
     clienteClub.from("roles_club").select("rol").eq("usuario",user.id),
-    clienteClub.from("alumnos_club").select("id,nombre,apellidos,alcance").eq("usuario",user.id).maybeSingle()
+    clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,alcance").eq("usuario",user.id).maybeSingle()
   ]);
   if(cuenta.error||roles.error||ficha.error)throw Error("No se han podido comprobar los permisos del club.");
   if(!cuenta.data?.autorizada||!roles.data.length)return null;

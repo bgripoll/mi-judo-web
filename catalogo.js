@@ -4215,7 +4215,7 @@ function panelPerfil(perfil,profesores){
   </section>`;
 }
 function mostrar(pagina,grado=null,bloque=null,lectura=null){
-  if((accesoEstudio||!puedeGestionarClub())&&pagina==="administracion")pagina="inicio";
+  if((window.miJudoSesionReal?!puedeEnsenarSupabase():(accesoEstudio||!puedeGestionarClub()))&&pagina==="administracion")pagina="inicio";
   if(grado!==null&&!gradoVisible(grado))grado=null;
   detenerCitas();
   const g=grados[grado];
@@ -4225,7 +4225,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   }
   vista={pagina,grado,bloque};
   registros=[];
-  const titulo=pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):secciones[pagina];
+  const titulo=pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):pagina==="administracion"&&window.miJudoSesionReal&&!puedeAdministrarSupabase()?"Mis alumnos":secciones[pagina];
   if(tienePrograma(g)){
     ultimo={grado,bloque:bloque||"tecnicas"};
     try { almacenEstudio.setItem("mi-judo-ultimo-grado",JSON.stringify(ultimo)); } catch {}
@@ -4279,12 +4279,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   sesionOral=null;
   prueba=null;
   sesionTest=null;
-  if(pagina==="perfil"&&window.miJudoSesionReal){
-    const perfil=window.miJudoSesionReal;
-    contenido='<section class="catalog-card"><h2>'+escapeHTML(perfil.cuenta.nombre)+'</h2><p>'+
-      escapeHTML(perfil.roles.map(rol=>rolesClub[rol]||rol).join(" · "))+
-      '</p><p>El acceso de la cuenta está verificado. La ficha y las operaciones del club se incorporarán al conectar sus pantallas.</p></section>';
-  }
+  if(pagina==="perfil"&&window.miJudoSesionReal)contenido=panelMiFichaSupabase();
   if(pagina==="perfil"&&!window.miJudoSesionReal){
     const perfil=accesoEstudio?{
       nombre:accesoEstudio.nombre,apellidos:"",contacto:{},documento:{},
@@ -4294,7 +4289,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     contenido=panelPerfil(perfil,profesoresClubEjemplo);
   }
   document.body.classList.toggle("en-gestion",pagina==="administracion");
-  if(pagina==="administracion")contenido=panelAdministracion();
+  if(pagina==="administracion")contenido=window.miJudoSesionReal?panelGestionSupabase():panelAdministracion();
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
   if(pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
   if(edicionClubActiva&&!accesoEstudio)contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
@@ -4302,7 +4297,11 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
   estudio.innerHTML=pagina==="inicio"?contenido:`<header class="study-head" ${g?`style="background:${g.color};color:${g.grupo==="dan"?"#fff":"#10202c"}"`:""}><h1>${titulo}</h1></header>${contenido}`;
-  if(pagina==="administracion")iniciarPanelAdministracion();
+  if(pagina==="administracion"){
+    if(window.miJudoSesionReal)iniciarGestionSupabase();
+    else iniciarPanelAdministracion();
+  }
+  if(pagina==="perfil"&&window.miJudoSesionReal)iniciarMiFichaSupabase();
   if(pagina==="inicio")iniciarCitas();
   if(document.getElementById("resultados"))renderResultados();
   actualizarProgreso();

@@ -4,3 +4,6 @@
 .acceso-contenedor h1{margin-top:0}
 .acceso-contenedor .catalog-input{min-height:44px}
 .acceso-contenedor summary{cursor:pointer;min-height:44px;padding-block:10px}
+.acceso-registro{width:min(100%,620px)}
+.acceso-registro fieldset{display:grid;gap:12px;padding:12px}
+.acceso-registro fieldset[hidden]{display:none}

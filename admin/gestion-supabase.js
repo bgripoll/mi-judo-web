@@ -1,0 +1,217 @@
+"use strict";
+
+const puedeAdministrarSupabase = () => window.miJudoSesionReal?.roles.some(rol=>rol==="administrador"||rol==="superadministrador");
+const puedeEnsenarSupabase = () => puedeAdministrarSupabase()||window.miJudoSesionReal?.roles.includes("profesor");
+
+function resultadoClub(resultado){
+  if(resultado.error)throw Error(resultado.error.message);
+  return resultado.data;
+}
+function mensajeClub(error){
+  return error?.message||"No se pudo completar la operación.";
+}
+async function datosFichaSupabase(id){
+  const [contacto,grados,temporadas]=await Promise.all([
+    clienteClub.from("contactos_alumno").select("telefono,correo").eq("alumno",id).maybeSingle(),
+    clienteClub.from("grados_aprobados").select("grado,fecha").eq("alumno",id).order("fecha",{ascending:false}),
+    clienteClub.from("temporadas_federadas").select("temporada,federacion,estado,licencia").eq("alumno",id).order("temporada",{ascending:false})
+  ]);
+  return {contacto:resultadoClub(contacto),grados:resultadoClub(grados),temporadas:resultadoClub(temporadas)};
+}
+function mostrarDatosFichaClub(ficha,datos){
+  const campos=[["Nombre",ficha.nombre],["Apellidos",ficha.apellidos],["Fecha de nacimiento",ficha.nacimiento],
+    ["Teléfono",datos.contacto?.telefono],["Correo de contacto",datos.contacto?.correo],["Programa",alcancesEstudio[ficha.alcance]]];
+  return `${listaDatosPerfil(campos)}
+    <h3>Grados aprobados</h3>${datos.grados.length?`<ul>${datos.grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Sin grados registrados.</p>"}
+    <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
+}
+function panelMiFichaSupabase(){
+  const {cuenta,roles,ficha}=window.miJudoSesionReal;
+  return `<section class="catalog-card"><h2>${escapeHTML(cuenta.nombre)}</h2>
+    <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>
+    ${puedeAdministrarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Gestión del club</button>':""}
+    ${!puedeAdministrarSupabase()&&puedeEnsenarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Mis alumnos</button>':""}
+    ${ficha?'<div id="mi-ficha-supabase"><p>Cargando ficha…</p></div>':"<p>Esta cuenta del club todavía no tiene una ficha de alumno vinculada.</p>"}</section>`;
+}
+async function iniciarMiFichaSupabase(){
+  const destino=document.getElementById("mi-ficha-supabase");
+  const {ficha}=window.miJudoSesionReal;
+  if(!destino||!ficha)return;
+  try {
+    destino.innerHTML=mostrarDatosFichaClub(ficha,await datosFichaSupabase(ficha.id));
+  } catch(error){
+    destino.textContent=mensajeClub(error);
+  }
+}
+function panelGestionSupabase(){
+  const admin=puedeAdministrarSupabase();
+  return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p>
+    <button class="button button-outline" data-seccion="inicio">Volver a mi estudio</button></div>
+    <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
+    <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
+    ${admin?'<button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button><button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>':""}
+    </nav></details><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
+}
+async function iniciarGestionSupabase(){
+  const destino=document.getElementById("gestion-real-contenido");
+  if(!destino||!puedeEnsenarSupabase())return;
+  const admin=puedeAdministrarSupabase();
+  const cargar=async apartado=>{
+    destino.textContent="Cargando…";
+    try {
+      if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
+      else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(destino);
+      else await pintarAlumnosSupabase(destino,admin);
+    } catch(error){
+      destino.textContent=mensajeClub(error);
+    }
+  };
+  estudio.querySelectorAll("[data-gestion-real]").forEach(b=>b.addEventListener("click",()=>cargar(b.dataset.gestionReal)));
+  await cargar("alumnos");
+}
+async function pintarAlumnosSupabase(destino,admin){
+  const consulta=clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance");
+  if(!admin)consulta.eq("profesor",window.miJudoSesionReal.cuenta.usuario);
+  const alumnos=resultadoClub(await consulta.order("apellidos"));
+  const profesores=admin?resultadoClub(await clienteClub.from("roles_club")
+    .select("usuario,cuentas_club!inner(nombre,autorizada)").eq("rol","profesor").eq("cuentas_club.autorizada",true)):[];
+  destino.innerHTML=`<section class="catalog-card"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
+    ${admin?'<button type="button" class="button button-dark" data-alumno-nuevo>Nueva ficha</button>':""}
+    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}</section><div data-detalle-real></div>`;
+  const detalle=destino.querySelector("[data-detalle-real]");
+  const abrir=async ficha=>{
+    detalle.textContent="Cargando ficha…";
+    try {
+      const datos=ficha?await datosFichaSupabase(ficha.id):null;
+      detalle.innerHTML=`<section class="catalog-card"><h2>${ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"}</h2>
+        ${datos?mostrarDatosFichaClub(ficha,datos):""}${admin?formularioFichaSupabase(ficha,profesores):""}
+        ${ficha?formularioHistorialSupabase():""}<p role="status"></p></section>`;
+      conectarFichaSupabase(detalle,ficha,datos,guardada=>ficha?abrir(guardada||ficha):pintarAlumnosSupabase(destino,admin));
+    } catch(error){
+      detalle.textContent=mensajeClub(error);
+    }
+  };
+  destino.querySelector("[data-alumno-nuevo]")?.addEventListener("click",()=>abrir(null));
+  destino.querySelectorAll("[data-ficha-real]").forEach(b=>b.addEventListener("click",()=>abrir(alumnos[b.dataset.fichaReal])));
+}
+function formularioFichaSupabase(ficha,profesores){
+  return `<form class="club-form" data-guardar-ficha>
+    <label>Nombre<input class="catalog-input" name="nombres" required value="${escapeHTML(ficha?.nombre??"")}"></label>
+    <label>Apellidos<input class="catalog-input" name="apellidos_alumno" required value="${escapeHTML(ficha?.apellidos??"")}"></label>
+    <label>Fecha de nacimiento<input class="catalog-input" name="fecha_nacimiento" type="date" required value="${escapeHTML(ficha?.nacimiento??"")}"></label>
+    <label>Profesor<select name="profesor_asignado"><option value="">Sin asignar</option>${profesores.map(p=>
+      `<option value="${escapeHTML(p.usuario)}" ${ficha?.profesor===p.usuario?"selected":""}>${escapeHTML(p.cuentas_club.nombre)}</option>`).join("")}</select></label>
+    <label>Programa<select name="programa">${Object.entries(alcancesEstudio).map(([id,titulo])=>
+      `<option value="${id}" ${ficha?.alcance===id?"selected":""}>${titulo}</option>`).join("")}</select></label>
+    <button class="button button-dark">Guardar ficha</button>
+  </form>`;
+}
+function formularioHistorialSupabase(){
+  return `<details><summary>Registrar grado</summary><form class="club-form" data-guardar-grado>
+    <label>Grado<select name="grado">${gradosDocencia.map(g=>`<option>${escapeHTML(g)}</option>`).join("")}</select></label>
+    <label>Fecha<input class="catalog-input" type="date" name="fecha" required></label><button class="button button-dark">Guardar grado</button>
+    </form></details>
+    <details><summary>Registrar temporada</summary><form class="club-form" data-guardar-temporada>
+    <label>Año inicial<input class="catalog-input" type="number" min="1900" max="2099" name="temporada" required></label>
+    <label>Federación<input class="catalog-input" name="federacion" required></label>
+    <label>Estado<select name="estado"><option value="pendiente">Pendiente</option><option value="confirmada">Confirmada</option><option value="baja">Baja</option></select></label>
+    <label>Licencia<input class="catalog-input" name="licencia"></label><button class="button button-dark">Guardar temporada</button>
+    </form></details>`;
+}
+function conectarEnvioClub(form,aviso,operar,actualizar){
+  form?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const boton=form.querySelector("button");
+    boton.disabled=true;
+    try {
+      const resultado=await operar(Object.fromEntries(new FormData(form)));
+      await actualizar(resultado);
+    } catch(error){
+      aviso.textContent=mensajeClub(error);
+    } finally {
+      boton.disabled=false;
+    }
+  });
+}
+function conectarFichaSupabase(detalle,ficha,actuales,actualizar){
+  const aviso=detalle.querySelector("[role=status]");
+  conectarEnvioClub(detalle.querySelector("[data-guardar-ficha]"),aviso,async datos=>{
+    resultadoClub(await clienteClub.rpc("mi_judo_guardar_alumno",{...datos,ficha:ficha?.id??null,profesor_asignado:datos.profesor_asignado||null}));
+    if(ficha)return {...ficha,nombre:datos.nombres,apellidos:datos.apellidos_alumno,nacimiento:datos.fecha_nacimiento,
+      profesor:datos.profesor_asignado||null,alcance:datos.programa};
+  },actualizar);
+  conectarEnvioClub(detalle.querySelector("[data-guardar-grado]"),aviso,async datos=>{
+    const tabla=clienteClub.from("grados_aprobados");
+    const existe=actuales.grados.some(g=>g.grado===datos.grado);
+    resultadoClub(await (existe?tabla.update({fecha:datos.fecha}).eq("alumno",ficha.id).eq("grado",datos.grado).select().single()
+      :tabla.insert({...datos,alumno:ficha.id})));
+  },actualizar);
+  conectarEnvioClub(detalle.querySelector("[data-guardar-temporada]"),aviso,async datos=>{
+    const {temporada,...campos}=datos;
+    const anio=Number(temporada);
+    const tabla=clienteClub.from("temporadas_federadas");
+    const existe=actuales.temporadas.some(t=>t.temporada===anio);
+    resultadoClub(await (existe?tabla.update(campos).eq("alumno",ficha.id).eq("temporada",anio).select().single()
+      :tabla.insert({...campos,temporada:anio,alumno:ficha.id})));
+  },actualizar);
+}
+async function pintarCuentasSupabase(destino){
+  const cuentas=resultadoClub(await clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"));
+  const sesion=window.miJudoSesionReal;
+  const esSuper=sesion.roles.includes("superadministrador");
+  destino.innerHTML=`<section class="catalog-card"><h2>Usuarios y roles</h2><ul class="perfil-historial">${cuentas.map((c,i)=>
+    `<li><strong>${escapeHTML(c.nombre)}</strong><span>${escapeHTML(c.roles_club.map(r=>rolesClub[r.rol]).join(" · "))} · ${c.autorizada?"Autorizada":"Pendiente"}</span>
+    ${c.usuario!==sesion.cuenta.usuario&&(esSuper||!c.roles_club.some(r=>r.rol==="superadministrador"))?
+      `<button class="text-button" type="button" data-cuenta-real="${i}">Editar acceso</button>`:""}</li>`
+  ).join("")}</ul><div data-editar-rol></div></section>`;
+  destino.querySelectorAll("[data-cuenta-real]").forEach(b=>b.addEventListener("click",()=>{
+    const c=cuentas[b.dataset.cuentaReal];
+    const zona=destino.querySelector("[data-editar-rol]");
+    zona.innerHTML=`<form class="club-form"><fieldset><legend>${escapeHTML(c.nombre)}</legend>
+      ${Object.entries(rolesClub).filter(([rol])=>rol!=="superadministrador"||esSuper).map(([rol,titulo])=>
+        `<label><input type="checkbox" name="rol" value="${rol}" ${c.roles_club.some(r=>r.rol===rol)?"checked":""}> ${titulo}</label>`).join("")}
+      </fieldset><label><input type="checkbox" name="autorizar" ${c.autorizada?"checked":""}> Autorizar acceso</label>
+      <button class="button button-dark">Guardar acceso</button><p role="status"></p></form>`;
+    const form=zona.querySelector("form");
+    conectarEnvioClub(form,zona.querySelector("[role=status]"),async datos=>{
+      resultadoClub(await clienteClub.rpc("mi_judo_cambiar_roles",{
+        objetivo:c.usuario,roles_nuevos:new FormData(form).getAll("rol"),autorizar:Boolean(datos.autorizar)
+      }));
+    },()=>pintarCuentasSupabase(destino));
+  }));
+}
+
+async function pintarSolicitudesSupabase(destino){
+  const solicitudes=resultadoClub(await clienteClub.from("solicitudes_alumno")
+    .select("usuario,correo_acceso,datos,estado,fecha").order("fecha",{ascending:false}));
+  destino.innerHTML=`<section class="catalog-card"><h2>Solicitudes de registro</h2>
+    ${solicitudes.length?`<ul class="fichas-list">${solicitudes.map((s,i)=>`<li><button type="button" data-revisar-alta="${i}">
+      ${escapeHTML(s.datos.nombre+" "+s.datos.apellidos)} <small>${escapeHTML(s.estado)}</small></button></li>`).join("")}</ul>`:
+    "<p>Todavía no hay solicitudes.</p>"}</section><div data-detalle-solicitud></div>`;
+  const detalle=destino.querySelector("[data-detalle-solicitud]");
+  const etiquetas={
+    nombre:"Nombre",apellidos:"Apellidos",nacimiento:"Fecha de nacimiento",tipo_documento:"Tipo de documento",
+    documento:"Número de documento",telefono:"Teléfono",correo_contacto:"Correo de contacto",grado:"Grado declarado",
+    fecha_grado:"Fecha declarada",historial_grados:"Historial declarado",temporadas:"Temporadas declaradas",
+    profesor:"Profesor indicado",responsable:"Persona responsable",relacion:"Relación",
+    telefono_responsable:"Teléfono de la persona responsable",correo_responsable:"Correo de la persona responsable"
+  };
+  destino.querySelectorAll("[data-revisar-alta]").forEach(b=>b.addEventListener("click",()=>{
+    const s=solicitudes[b.dataset.revisarAlta];
+    detalle.innerHTML=`<section class="catalog-card"><h3>Revisar solicitud</h3>
+      ${listaDatosPerfil([["Correo de acceso",s.correo_acceso],...Object.entries(etiquetas)
+        .filter(([id])=>s.datos[id]).map(([id,titulo])=>[titulo,s.datos[id]])])}
+      ${s.estado==="pendiente"?`<form class="club-form">
+        <p>La ficha se creará al aprobar. El grado y las temporadas declarados se pueden comprobar y registrar desde Alumnos.</p>
+        <label>Programa de estudio<select name="programa">${Object.entries(alcancesEstudio).map(([id,titulo])=>`<option value="${id}">${titulo}</option>`).join("")}</select></label>
+        <label>Decisión<select name="decision" required><option value="">Selecciona una decisión</option>
+          <option value="aprobar">Aprobar y crear ficha</option><option value="rechazar">Rechazar solicitud</option></select></label>
+        <button class="button button-dark">Guardar decisión</button><p role="status"></p></form>`:""}</section>`;
+    const form=detalle.querySelector("form");
+    conectarEnvioClub(form,detalle.querySelector("[role=status]"),async datos=>{
+      resultadoClub(await clienteClub.rpc("mi_judo_revisar_alta",{
+        objetivo:s.usuario,aprobar:datos.decision==="aprobar",programa:datos.programa
+      }));
+    },()=>pintarSolicitudesSupabase(destino));
+  }));
+}

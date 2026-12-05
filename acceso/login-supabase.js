@@ -19,8 +19,7 @@ formularioLogin.addEventListener("submit",async evento=>{
     }
     const perfil=await cuentaSupabaseClub();
     if(!perfil){
-      await clienteClub.auth.signOut({scope:"local"});
-      avisoLogin.textContent="La cuenta todavía no tiene acceso autorizado al club.";
+      location.replace("registro.html");
       return;
     }
     location.replace("../index.html");
