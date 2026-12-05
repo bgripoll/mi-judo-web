@@ -4292,7 +4292,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   if(pagina==="administracion")contenido=window.miJudoSesionReal?panelGestionSupabase():panelAdministracion();
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
   if(pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
-  if(edicionClubActiva&&!accesoEstudio)contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
+  if(edicionClubActiva&&puedeEditarContenidoClub())contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
   if(accesoEstudio&&!window.miJudoSesionReal){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
@@ -4690,4 +4690,4 @@ salidaClub.addEventListener("click",()=>{
 });
 }
 consolidarFichas(state);
-mostrar("inicio");
+mostrar(window.miJudoSesionReal&&location.hash==="#mi-ficha"?"perfil":"inicio");

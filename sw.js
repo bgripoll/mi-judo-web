@@ -1,6 +1,6 @@
 const CACHE_PREFIX = "mi-judo-tecnicas-";
-const CACHE_NAME = CACHE_PREFIX + "v2.0.0";
-const APP_SHELL = ["./index.html","./styles.css","./app.js","./acceso-estudio.js","./catalogo.js","./acceso/index.html","./acceso/registro.html","./acceso/registro.js","./acceso/acceso.css","./acceso/cuentas.js","./acceso/login-supabase.js","./acceso/supabase-club.js","./acceso/entrada-supabase.js","./vendor/supabase-2.120.0.js","./admin/contenidos.js","./admin/panel.js","./admin/gestion.js","./admin/gestion-supabase.js","./manifest.webmanifest","./icon.svg","./logo-ju-goka.webp","./profesor/index.html","./profesor/profesor.css","./profesor/datos.js","./profesor/profesor.js"];
+const CACHE_NAME = CACHE_PREFIX + "v2.1.0";
+const APP_SHELL = ["./index.html","./styles.css","./app.js","./acceso-estudio.js","./catalogo.js","./acceso/index.html","./acceso/registro.html","./acceso/registro.js","./acceso/acceso.css","./acceso/cuentas.js","./acceso/login-supabase.js","./acceso/supabase-club.js","./acceso/entrada-supabase.js","./acceso/sincronizacion.js","./vendor/supabase-2.120.0.js","./admin/contenidos.js","./admin/panel.js","./admin/gestion.js","./admin/gestion-supabase.js","./manifest.webmanifest","./icon.svg","./logo-ju-goka.webp","./profesor/index.html","./profesor/profesor.css","./profesor/datos.js","./profesor/profesor.js"];
 const recursos = new Set(APP_SHELL.map(path=>new URL(path,self.registration.scope).href));
 
 self.addEventListener("install",event=>{

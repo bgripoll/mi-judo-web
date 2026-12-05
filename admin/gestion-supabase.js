@@ -26,19 +26,38 @@ function mostrarDatosFichaClub(ficha,datos){
     <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
 }
 function panelMiFichaSupabase(){
-  const {cuenta,roles,ficha}=window.miJudoSesionReal;
+  const {cuenta,roles,ficha,fichaPropia,fichasFamiliares,vistaFamiliar}=window.miJudoSesionReal;
+  const selector=fichasFamiliares?.length?`<nav aria-label="Fichas vinculadas">
+    ${fichaPropia?'<a class="text-button" href="index.html">Mi propia ficha</a>':""}
+    ${fichasFamiliares.map(f=>`<a class="text-button" href="index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}</a>`).join(" · ")}
+  </nav>`:"";
   return `<section class="catalog-card"><h2>${escapeHTML(cuenta.nombre)}</h2>
-    <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>
+    <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>${selector}
+    ${vistaFamiliar?`<p>Ficha vinculada · ${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</p>`:""}
     ${puedeAdministrarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Gestión del club</button>':""}
     ${!puedeAdministrarSupabase()&&puedeEnsenarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Mis alumnos</button>':""}
     ${ficha?'<div id="mi-ficha-supabase"><p>Cargando ficha…</p></div>':"<p>Esta cuenta del club todavía no tiene una ficha de alumno vinculada.</p>"}</section>`;
 }
 async function iniciarMiFichaSupabase(){
   const destino=document.getElementById("mi-ficha-supabase");
-  const {ficha}=window.miJudoSesionReal;
+  const {ficha,vistaFamiliar}=window.miJudoSesionReal;
   if(!destino||!ficha)return;
   try {
-    destino.innerHTML=mostrarDatosFichaClub(ficha,await datosFichaSupabase(ficha.id));
+    const datos=await datosFichaSupabase(ficha.id);
+    destino.innerHTML=mostrarDatosFichaClub(ficha,datos);
+    const hoy=new Date();
+    hoy.setFullYear(hoy.getFullYear()-18);
+    if(vistaFamiliar&&datos.contacto&&new Date(ficha.nacimiento+"T23:59:59")>hoy){
+      destino.insertAdjacentHTML("beforeend",`<form class="club-form"><h3>Editar contacto del menor</h3>
+        <label>Teléfono<input class="catalog-input" name="telefono" type="tel" maxlength="40" value="${escapeHTML(datos.contacto.telefono??"")}"></label>
+        <label>Correo<input class="catalog-input" name="correo" type="email" maxlength="254" value="${escapeHTML(datos.contacto.correo??"")}"></label>
+        <button class="button button-dark">Guardar contacto</button><p role="status"></p></form>`);
+      conectarEnvioClub(destino.querySelector("form"),destino.querySelector("[role=status]"),async contacto=>{
+        resultadoClub(await clienteClub.from("contactos_alumno").update({
+          telefono:contacto.telefono.trim()||null,correo:contacto.correo.trim()||null
+        }).eq("alumno",ficha.id).select("alumno").single());
+      },iniciarMiFichaSupabase);
+    }
   } catch(error){
     destino.textContent=mensajeClub(error);
   }
@@ -49,7 +68,7 @@ function panelGestionSupabase(){
     <button class="button button-outline" data-seccion="inicio">Volver a mi estudio</button></div>
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
     <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
-    ${admin?'<button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button><button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>':""}
+    ${admin?'<button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button><button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button><button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>':""}
     </nav></details><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
 }
 async function iniciarGestionSupabase(){
@@ -59,7 +78,9 @@ async function iniciarGestionSupabase(){
   const cargar=async apartado=>{
     destino.textContent="Cargando…";
     try {
-      if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
+      if(apartado==="familias"&&admin)await pintarVinculosSupabase(destino);
+      else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(destino);
+      else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
       else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(destino);
       else await pintarAlumnosSupabase(destino,admin);
     } catch(error){
@@ -214,4 +235,66 @@ async function pintarSolicitudesSupabase(destino){
       }));
     },()=>pintarSolicitudesSupabase(destino));
   }));
+}
+
+async function pintarVinculosSupabase(destino){
+  const [alumnos,cuentas,vinculos]=await Promise.all([
+    clienteClub.from("alumnos_club").select("id,nombre,apellidos").order("apellidos"),
+    clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"),
+    clienteClub.from("vinculos_familiares").select("familiar,alumno")
+  ]).then(respuestas=>respuestas.map(resultadoClub));
+  const familiares=cuentas.filter(c=>c.autorizada&&c.roles_club.some(r=>r.rol==="familiar"));
+  const nombreAlumno=id=>alumnos.find(a=>a.id===id);
+  destino.innerHTML=`<section class="catalog-card"><h2>Vínculos familiares</h2>
+    <p>Selecciona una cuenta con el rol Familiar y el alumno que podrá consultar.</p>
+    <details><summary>Autorizar una cuenta familiar nueva</summary>
+      <p>La persona debe haber creado su acceso y confirmado su correo.</p>
+      <form class="club-form" data-autorizar-familiar>
+        <label>Nombre y apellidos<input class="catalog-input" name="nombre_familiar" maxlength="160" required></label>
+        <label>Correo de acceso<input class="catalog-input" type="email" name="correo" required></label>
+        <button class="button button-dark">Autorizar familiar</button>
+      </form></details>
+    ${familiares.length&&alumnos.length?`<form class="club-form" data-nuevo-vinculo>
+      <label>Cuenta familiar<select name="familiar">${familiares.map(f=>`<option value="${escapeHTML(f.usuario)}">${escapeHTML(f.nombre)}</option>`).join("")}</select></label>
+      <label>Alumno<select name="alumno">${alumnos.map(a=>`<option value="${escapeHTML(a.id)}">${escapeHTML(a.nombre+" "+a.apellidos)}</option>`).join("")}</select></label>
+      <button class="button button-dark">Vincular</button></form>`:"<p>Necesitas al menos una cuenta familiar autorizada y una ficha de alumno. Puedes asignar el rol Familiar en Usuarios y roles.</p>"}
+    <p role="status"></p><h3>Vínculos activos</h3>
+    ${vinculos.length?`<ul class="perfil-historial">${vinculos.map((v,i)=>{const a=nombreAlumno(v.alumno);return `<li>
+      <strong>${escapeHTML(cuentas.find(c=>c.usuario===v.familiar)?.nombre||"Familiar")}</strong>
+      <span>${escapeHTML(a?a.nombre+" "+a.apellidos:"Alumno")}</span>
+      <button class="text-button" type="button" data-quitar-vinculo="${i}">Desvincular</button></li>`;}).join("")}</ul>`:"<p>Todavía no hay vínculos.</p>"}</section>`;
+  const aviso=destino.querySelector("[role=status]");
+  const guardar=async (v,vincular)=>{
+    resultadoClub(await clienteClub.rpc("mi_judo_vincular_familiar",{
+      ficha:v.alumno,cuenta_familiar:v.familiar,vincular
+    }));
+  };
+  conectarEnvioClub(destino.querySelector("[data-autorizar-familiar]"),aviso,async datos=>{
+    resultadoClub(await clienteClub.rpc("mi_judo_autorizar_familiar",datos));
+  },()=>pintarVinculosSupabase(destino));
+  conectarEnvioClub(destino.querySelector("[data-nuevo-vinculo]"),aviso,v=>guardar(v,true),()=>pintarVinculosSupabase(destino));
+  destino.querySelectorAll("[data-quitar-vinculo]").forEach(b=>b.addEventListener("click",async()=>{
+    b.disabled=true;
+    try {
+      await guardar(vinculos[b.dataset.quitarVinculo],false);
+      await pintarVinculosSupabase(destino);
+    } catch(error){
+      aviso.textContent=mensajeClub(error);
+      b.disabled=false;
+    }
+  }));
+}
+function iniciarContenidosSupabase(destino){
+  destino.innerHTML=`<section class="catalog-card"><h2>Contenidos del club</h2>
+    <p>Los cambios publicados estarán disponibles para los miembros en la próxima apertura o recarga de Mi Judo.</p>
+    <div class="ficha-controls"><button type="button" class="button button-dark" data-editar-catalogo-real="tecnicas">Editar técnicas</button>
+    <button type="button" class="button button-dark" data-editar-catalogo-real="conceptos">Editar Kihon</button></div></section>
+    ${panelFilosofiaClub()}${panelCitasClub()}<p id="aviso-gestion" role="status"></p>`;
+  destino.querySelectorAll("[data-editar-catalogo-real]").forEach(b=>b.addEventListener("click",()=>{
+    edicionClubActiva=true;
+    mostrar(b.dataset.editarCatalogoReal);
+  }));
+  const aviso=document.getElementById("aviso-gestion");
+  iniciarFilosofiaClub(aviso);
+  iniciarGestorCitas(aviso);
 }

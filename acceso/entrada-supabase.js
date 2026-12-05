@@ -6,7 +6,7 @@ const scriptsEstudio=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/co
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.0.0";
+    script.src=ruta+"?v=2.1.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -19,11 +19,13 @@ async function abrirMiJudo(){
       location.replace("acceso/index.html");
       return;
     }
+    await prepararVistaFamiliar(perfil);
     window.miJudoSesionReal=perfil;
     document.querySelector("[data-entrar-club]").hidden=true;
     const salir=document.querySelector("[data-salir-club]");
     salir.hidden=false;
     salir.addEventListener("click",async()=>{
+      await sincronizarProgresoClub();
       const {error}=await clienteClub.auth.signOut({scope:"local"});
       if(error){
         document.getElementById("aviso-sesion-club").textContent="No se ha podido cerrar la sesión. Inténtalo de nuevo.";
@@ -35,6 +37,13 @@ async function abrirMiJudo(){
       zonaEntradaClub.textContent="Tu cuenta está autorizada. El club aún debe habilitar tu acceso al programa de estudio.";
       return;
     }
+    await Promise.all([
+      cargarContenidosCompartidos(),
+      perfil.vistaFamiliar?Promise.resolve():iniciarSincronizacionClub(perfil.cuenta.usuario)
+    ]);
+    if(perfil.vistaFamiliar)estadoProgresoClub("Vista familiar. Las actividades de estudio de esta vista son temporales.");
+    document.querySelectorAll("[data-resolver-progreso]").forEach(boton=>boton.addEventListener("click",()=>
+      resolverProgresoClub(boton.dataset.resolverProgreso==="local")));
     for(const ruta of scriptsEstudio)await cargarScriptClub(ruta);
     const gestion=document.querySelector("[data-modo-admin]");
     if(puedeEnsenarSupabase()){

@@ -2,7 +2,10 @@
 
 const claveContenidosClub = "mi-judo-contenido-demo-v1";
 function leerContenidoClub(seccion, id) {
-  if(window.miJudoSesionReal)return null;
+  if(window.miJudoSesionReal){
+    const texto=contenidoCompartido(seccion,id);
+    return typeof texto==="string"?texto:null;
+  }
   try {
     const cambios = JSON.parse(localStorage.getItem(claveContenidosClub));
     const texto = cambios?.[seccion]?.[id];
@@ -11,7 +14,8 @@ function leerContenidoClub(seccion, id) {
     return null;
   }
 }
-function guardarContenidoClub(seccion, id, texto) {
+async function guardarContenidoClub(seccion, id, texto, revision) {
+  if(window.miJudoSesionReal)return publicarContenidoCompartido(seccion,id,texto,revision);
   const cambios = JSON.parse(localStorage.getItem(claveContenidosClub)) || {};
   cambios[seccion] ||= {};
   if (texto === null) delete cambios[seccion][id];
@@ -20,7 +24,7 @@ function guardarContenidoClub(seccion, id, texto) {
 }
 
 function cambiosFichaClub(seccion, id) {
-  if(window.miJudoSesionReal)return {};
+  if(window.miJudoSesionReal)return contenidoCompartido(seccion,id)??{};
   try {
     const cambios = JSON.parse(localStorage.getItem(claveContenidosClub))?.[seccion]?.[id];
     if (typeof cambios === "string") return {facil:cambios};
@@ -38,6 +42,8 @@ function urlCitaClub(valor) {
   }
 }
 function citasDelClub() {
+  const compartidas=window.miJudoSesionReal?contenidoCompartido("citas","lista"):null;
+  if(Array.isArray(compartidas))return compartidas;
   try {
     const guardadas = JSON.parse(localStorage.getItem("mi-judo-citas-demo-v1"));
     if (!window.miJudoSesionReal && Array.isArray(guardadas)) return guardadas;

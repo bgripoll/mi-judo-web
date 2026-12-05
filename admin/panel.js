@@ -2,7 +2,8 @@
 
 const rolesGestionDisponibles = sesionClub()?.roles.includes("superadministrador")
   ? ["administrador","superadministrador"] : ["administrador"];
-let modoGestion = rolesGestionDisponibles.at(-1);
+let modoGestion = window.miJudoSesionReal?.roles.includes("superadministrador")?"superadministrador":rolesGestionDisponibles.at(-1);
+const puedeEditarContenidoClub=()=>window.miJudoSesionReal?puedeAdministrarSupabase():puedeGestionarClub();
 function puedeGestionarCuenta(cuenta){
   return modoGestion==="superadministrador" || !cuenta.roles.includes("superadministrador");
 }
@@ -104,24 +105,26 @@ function iniciarFilosofiaClub(aviso){
   const contenidoForm=document.getElementById("form-contenido-club");
   const {tipo,entrada,texto}=contenidoForm.elements;
   let opciones=[];
+  let revision;
   const pintarTexto=()=>{
     const seleccion=opciones.find(item=>item.id===entrada.value);
     texto.value=leerContenidoClub(tipo.value,entrada.value)??seleccion.texto;
+    revision=window.miJudoSesionReal?revisionContenido(tipo.value,entrada.value):undefined;
   };
   const pintarEntradas=()=>{
     opciones=opcionesEditorClub();
     entrada.replaceChildren(...opciones.map(item=>new Option(item.nombre,item.id)));
     pintarTexto();
   };
-  const aplicar=valor=>{
+  const aplicar=async valor=>{
     try {
       const anterior=leerContenidoClub(tipo.value,entrada.value);
-      guardarContenidoClub(tipo.value,entrada.value,valor);
-      registrarActividadClub("Contenidos","Filosofía: "+entrada.selectedOptions[0].textContent,anterior,valor);
+      await guardarContenidoClub(tipo.value,entrada.value,valor,revision);
+      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos","Filosofía: "+entrada.selectedOptions[0].textContent,anterior,valor);
       pintarTexto();
       aviso.textContent=valor===null?"Texto original restaurado.":"Cambio guardado. Ya puedes consultarlo en Mi estudio.";
-    } catch {
-      aviso.textContent="El navegador no ha podido guardar el cambio.";
+    } catch(error) {
+      aviso.textContent=error.message||"El navegador no ha podido guardar el cambio.";
     }
   };
   entrada.addEventListener("change",pintarTexto);
@@ -136,7 +139,7 @@ function iniciarFilosofiaClub(aviso){
 
 let edicionClubActiva = false;
 function lapizFichaClub(indice){
-  return edicionClubActiva&&!accesoEstudio&&puedeGestionarClub()
+  return edicionClubActiva&&puedeEditarContenidoClub()
     ? `<button type="button" class="tai-volver club-lapiz" data-editar-ficha="${indice}" aria-label="Editar ficha" title="Editar ficha">✎</button>` : "";
 }
 function camposFichaClub(item){
@@ -177,7 +180,7 @@ function camposFichaClub(item){
   ];
 }
 function editarFichaClub(indice){
-  if(!edicionClubActiva||accesoEstudio||!puedeGestionarClub()||!registros[indice])return;
+  if(!edicionClubActiva||!puedeEditarContenidoClub()||!registros[indice])return;
   const {item:entrada}=registros[indice];
   const tecnica=Boolean(entrada.category);
   const item=(tecnica?gradosTecnica(entrada):gradosKihon(entrada))[0].item;
@@ -195,14 +198,15 @@ function editarFichaClub(indice){
     <p role="status"></p></form>`;
   const formulario=dialogo.querySelector("form");
   const aviso=formulario.querySelector("[role=status]");
-  const guardar=valor=>{
+  const revision=window.miJudoSesionReal?revisionContenido(tipo,id):undefined;
+  const guardar=async valor=>{
     try {
       const anterior=cambiosFichaClub(tipo,id);
-      guardarContenidoClub(tipo,id,valor);
-      registrarActividadClub("Contenidos",item.name,anterior,valor);
+      await guardarContenidoClub(tipo,id,valor,revision);
+      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos",item.name,anterior,valor);
       abrirFicha(indice);
-    } catch {
-      aviso.textContent="El navegador no ha podido guardar la ficha.";
+    } catch(error) {
+      aviso.textContent=error.message||"El navegador no ha podido guardar la ficha.";
     }
   };
   formulario.addEventListener("submit",evento=>{
@@ -225,8 +229,10 @@ function iniciarGestorCitas(aviso){
   const formulario=document.getElementById("form-cita-club");
   const {texto,autor,fuente,activa}=formulario.elements;
   let idCita=null;
+  let revision;
   function abrir(cita){
     idCita=cita?.id??null;
+    revision=window.miJudoSesionReal?revisionContenido("citas","lista"):undefined;
     texto.value=cita?.texto??"";
     autor.value=cita?.autor??"";
     fuente.value=cita?.fuente??"";
@@ -246,7 +252,7 @@ function iniciarGestorCitas(aviso){
     }));
   }
   document.getElementById("nueva-cita-club").addEventListener("click",()=>abrir(null));
-  formulario.addEventListener("submit",evento=>{
+  formulario.addEventListener("submit",async evento=>{
     evento.preventDefault();
     const enlace=urlCitaClub(fuente.value.trim());
     if(!texto.value.trim()||!autor.value.trim()||(fuente.value.trim()&&!enlace)){
@@ -256,14 +262,16 @@ function iniciarGestorCitas(aviso){
     try {
       const citas=citasDelClub();
       const cita={id:idCita??"club-"+Date.now(),texto:texto.value.trim(),autor:autor.value.trim(),fuente:enlace,activa:activa.checked};
-      localStorage.setItem("mi-judo-citas-demo-v1",JSON.stringify(idCita?citas.map(item=>item.id===idCita?cita:item):[...citas,cita]));
-      registrarActividadClub("Contenidos","Cita · "+cita.autor,citas.find(item=>item.id===idCita)||null,cita);
+      const actualizadas=idCita?citas.map(item=>item.id===idCita?cita:item):[...citas,cita];
+      if(window.miJudoSesionReal)await publicarContenidoCompartido("citas","lista",actualizadas,revision);
+      else localStorage.setItem("mi-judo-citas-demo-v1",JSON.stringify(actualizadas));
+      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos","Cita · "+cita.autor,citas.find(item=>item.id===idCita)||null,cita);
       formulario.hidden=true;
       pintar();
       document.getElementById("nueva-cita-club").focus();
       aviso.textContent="Cita guardada.";
-    } catch {
-      aviso.textContent="El navegador no ha podido guardar la cita.";
+    } catch(error) {
+      aviso.textContent=error.message||"El navegador no ha podido guardar la cita.";
     }
   });
   formulario.querySelector("[data-cancelar-cita]").addEventListener("click",()=>{

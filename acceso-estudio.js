@@ -15,8 +15,21 @@ const accesoEstudio = window.miJudoSesionReal?.ficha || (() => {
   return null;
 })();
 const claveEstudio = clave => window.miJudoSesionReal ? "mi-judo-cuenta:"+window.miJudoSesionReal.cuenta.usuario+":"+clave : accesoEstudio ? "mi-judo-demo:" + accesoEstudio.id + ":" + clave : clave;
+const memoriaEstudioFamiliar = new Map();
 const almacenEstudio = {
-  getItem: clave => localStorage.getItem(claveEstudio(clave)),
-  setItem: (clave, valor) => localStorage.setItem(claveEstudio(clave), valor),
-  removeItem: clave => localStorage.removeItem(claveEstudio(clave))
+  getItem(clave) {
+    if(window.miJudoSesionReal?.vistaFamiliar)return memoriaEstudioFamiliar.get(clave)??null;
+    if(window.miJudoSesionReal)return sincronizacionClub?.datos[clave]??null;
+    return localStorage.getItem(claveEstudio(clave));
+  },
+  setItem(clave, valor) {
+    if(window.miJudoSesionReal?.vistaFamiliar)memoriaEstudioFamiliar.set(clave,valor);
+    else if(window.miJudoSesionReal)guardarProgresoLocal(clave,valor);
+    else localStorage.setItem(claveEstudio(clave),valor);
+  },
+  removeItem(clave) {
+    if(window.miJudoSesionReal?.vistaFamiliar)memoriaEstudioFamiliar.delete(clave);
+    else if(window.miJudoSesionReal)guardarProgresoLocal(clave,null);
+    else localStorage.removeItem(claveEstudio(clave));
+  }
 };

@@ -140,3 +140,6 @@
   .gestion-layout{grid-template-columns:minmax(0,1fr);gap:12px}
   .gestion-menu nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#resolver-progreso-club[hidden]{display:none}
+#estado-progreso-club:empty{display:none}
+#estado-progreso-club{color:#59636d;font-size:.875rem}

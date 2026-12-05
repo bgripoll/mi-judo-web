@@ -20,3 +20,22 @@ async function cuentaSupabaseClub(){
   if(!cuenta.data?.autorizada||!roles.data.length)return null;
   return {cuenta:cuenta.data,roles:roles.data.map(r=>r.rol),ficha:ficha.data};
 }
+
+async function prepararVistaFamiliar(perfil){
+  if(!perfil.roles.includes("familiar"))return;
+  const {data:vinculos,error}=await clienteClub.from("vinculos_familiares").select("alumno").eq("familiar",perfil.cuenta.usuario);
+  if(error)throw error;
+  if(!vinculos.length)return;
+  const {data:fichas,error:errorFichas}=await clienteClub.from("alumnos_club")
+    .select("id,nombre,apellidos,nacimiento,alcance").in("id",vinculos.map(v=>v.alumno)).order("nombre");
+  if(errorFichas)throw errorFichas;
+  perfil.fichaPropia=perfil.ficha;
+  perfil.fichasFamiliares=fichas.filter(f=>f.id!==perfil.fichaPropia?.id);
+  const solicitada=new URLSearchParams(location.search).get("ficha");
+  const elegida=perfil.fichasFamiliares.find(f=>f.id===solicitada)
+    || (!perfil.fichaPropia?perfil.fichasFamiliares[0]:null);
+  if(elegida){
+    perfil.ficha=elegida;
+    perfil.vistaFamiliar=true;
+  }
+}
