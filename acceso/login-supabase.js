@@ -30,3 +30,20 @@ formularioLogin.addEventListener("submit",async evento=>{
     botonLogin.disabled=false;
   }
 });
+
+const formularioRecuperacion=document.getElementById("form-recuperacion");
+const avisoRecuperacion=document.getElementById("aviso-recuperacion");
+formularioRecuperacion.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const boton=formularioRecuperacion.querySelector("button");
+  boton.disabled=true;
+  try {
+    const {error}=await clienteClub.auth.resetPasswordForEmail(formularioRecuperacion.elements.email.value.trim(),{
+      redirectTo:new URL("contrasena.html",location.href).href
+    });
+    if(error)throw error;
+    avisoRecuperacion.textContent="Si el correo está registrado, recibirás un enlace para elegir tu contraseña.";
+  } catch {
+    avisoRecuperacion.textContent="No se ha podido solicitar el correo. Inténtalo más tarde.";
+  } finally { boton.disabled=false; }
+});

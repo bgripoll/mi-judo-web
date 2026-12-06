@@ -4,8 +4,16 @@ const configuracionSupabase = Object.freeze({
   url: "https://dplrudrsfhggqtzzkpbn.supabase.co",
   clave: "sb_publishable_kcivRxrnf337bErXytfI3Q_TGGMgLjs"
 });
+const paginaClaveClub=location.pathname.endsWith("/contrasena.html");
+const fragmentoClub=paginaClaveClub?new URLSearchParams(location.hash.slice(1)):null;
+const tipoEnlaceClub=fragmentoClub?.get("type");
+const tokenEnlaceClub=fragmentoClub?.get("access_token");
 const clienteClub = supabase.createClient(configuracionSupabase.url, configuracionSupabase.clave, {
-  auth:{detectSessionInUrl:false, storageKey:"mi-judo-supabase-auth-v1"}
+  auth:{
+    detectSessionInUrl:Boolean(paginaClaveClub&&tokenEnlaceClub&&["recovery","invite"].includes(tipoEnlaceClub)),
+    storageKey:paginaClaveClub?"mi-judo-supabase-cambio-v1":"mi-judo-supabase-auth-v1",
+    persistSession:!paginaClaveClub
+  }
 });
 
 async function cuentaSupabaseClub(){

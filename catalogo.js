@@ -3986,12 +3986,14 @@ function panelFilosofia(indice,lectura){
       ).join("")}</ul>`;
   }
   const [titulo,sintesis,parrafos,fuente,institucion,referencia]=articulo;
+  const lecturaClub=leerContenidoClub("filosofia",indice+":"+lectura+":lectura");
+  const textoLectura=lecturaClub===null?parrafos:lecturaClub.split(/\n\s*\n/);
   const grado=referencia?grados.findIndex((g,i)=>gradoVisible(i)&&g.conceptos.some(c=>c.name===referencia)):-1;
   const ficha=grado>=0?registros.push({item:grados[grado].conceptos.find(c=>c.name===referencia),grado})-1:null;
   return `<p>${accesoBloqueFilosofia(indice,"← Volver a "+bloque.titulo,"text-button")}</p>
     <article class="catalog-card"><h2>${titulo}</h2><p>${escapeHTML(leerContenidoClub("filosofia",indice+":"+lectura)??sintesis)}</p>
       <details><summary>Ampliar lectura en español</summary>
-        ${parrafos.map(texto=>`<p>${texto}</p>`).join("")}
+        ${textoLectura.map(texto=>`<p>${escapeHTML(texto)}</p>`).join("")}
       </details>
       <p><a class="text-button" href="${fuente}" target="_blank" rel="noopener">Consultar fuente · ${institucion}</a></p>
       ${ficha===null?"":`<button class="button button-outline" data-ficha="${ficha}">Abrir en Kihon · ${referencia}</button>`}

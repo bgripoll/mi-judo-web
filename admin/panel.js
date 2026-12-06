@@ -23,9 +23,10 @@ function guardarCuentaClub(id, roles, autorizada){
   registrarActividadClub("Accesos",cuenta.nombre,{roles:cuenta.roles,autorizada:cuenta.autorizada},{roles,autorizada});
 }
 function opcionesEditorClub(){
-  return bibliotecaFilosofia.flatMap((bloque,i)=>bloque.lecturas.map(([nombre,texto],j)=>
-    ({id:i+":"+j,nombre,texto})
-  ));
+  return bibliotecaFilosofia.flatMap((bloque,i)=>bloque.lecturas.flatMap(([nombre,texto,parrafos],j)=>[
+    {id:i+":"+j,nombre:nombre+" · Síntesis",texto},
+    {id:i+":"+j+":lectura",nombre:nombre+" · Lectura",texto:parrafos.join("\n\n")}
+  ]));
 }
 function panelCuentasClub(soloSuper=false){
   const cuentasVisibles=cuentasClub().filter(cuenta=>!soloSuper||cuenta.roles.includes("superadministrador"));
@@ -47,11 +48,11 @@ function panelCuentasClub(soloSuper=false){
 }
 function panelFilosofiaClub(){
   return `  <section class="catalog-card">
-    <h2>Editar síntesis de Filosofía</h2>
+    <h2>Editar Filosofía</h2>
     <form id="form-contenido-club" class="club-form">
       <input type="hidden" name="tipo" value="filosofia">
       <label>Lectura<select name="entrada"></select></label>
-      <label>Texto visible<textarea name="texto" class="catalog-input" rows="5" maxlength="1600" required></textarea></label>
+      <label>Texto visible<textarea name="texto" class="catalog-input" rows="8" maxlength="18000" required></textarea></label>
       <div class="ficha-controls"><button type="submit" class="button button-dark">Guardar contenido</button>
       <button type="button" class="button button-outline" data-restaurar-texto>Restaurar original</button></div>
     </form>

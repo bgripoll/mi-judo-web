@@ -6,7 +6,7 @@ const scriptsEstudio=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/co
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.1.0";
+    script.src=ruta+"?v=2.2.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
