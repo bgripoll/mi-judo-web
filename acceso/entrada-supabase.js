@@ -6,7 +6,7 @@ const scriptsEstudio=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/co
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.2.0";
+    script.src=ruta+"?v=2.2.1";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -48,7 +48,11 @@ async function abrirMiJudo(){
     const gestion=document.querySelector("[data-modo-admin]");
     if(puedeEnsenarSupabase()){
       gestion.hidden=false;
-      if(!puedeAdministrarSupabase())gestion.textContent="Mis alumnos";
+      if(puedeAdministrarSupabase()){
+        actualizarPendientesClub();
+        window.addEventListener("focus",actualizarPendientesClub);
+        setInterval(()=>{if(!document.hidden)actualizarPendientesClub();},60000);
+      } else gestion.textContent="Mis alumnos";
     }
     if("serviceWorker" in navigator && location.protocol.startsWith("http"))
       navigator.serviceWorker.register("./sw.js").catch(()=>{});

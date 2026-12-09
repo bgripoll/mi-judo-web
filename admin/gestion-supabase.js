@@ -68,10 +68,40 @@ async function iniciarMiFichaSupabase(){
     destino.textContent=mensajeClub(error);
   }
 }
+let solicitudesPendientesClub=null;
+let consultaPendientesClub=0;
+
+function textoPendientesClub(total, singular, plural){
+  return total+" "+(total===1?singular:plural);
+}
+function mostrarAvisoPendientesClub(){
+  const boton=document.querySelector("[data-modo-admin]");
+  const aviso=document.querySelector("[data-aviso-solicitudes-club]");
+  const total=solicitudesPendientesClub;
+  if(boton&&puedeAdministrarSupabase())boton.textContent=total
+    ?"Gestión del club · "+textoPendientesClub(total,"pendiente","pendientes"):"Gestión del club";
+  if(aviso){
+    aviso.hidden=!total;
+    aviso.textContent=total?"Revisar "+textoPendientesClub(total,"solicitud pendiente","solicitudes pendientes"):"";
+  }
+}
+async function actualizarPendientesClub(){
+  if(!puedeAdministrarSupabase())return;
+  const consulta=++consultaPendientesClub;
+  try {
+    const {count,error}=await clienteClub.from("solicitudes_alumno").select("usuario",{count:"exact",head:true}).eq("estado","pendiente");
+    if(error||consulta!==consultaPendientesClub)return;
+    solicitudesPendientesClub=count;
+    mostrarAvisoPendientesClub();
+  } catch {
+    // Conserva el último recuento confirmado ante un fallo de conexión.
+  }
+}
 function panelGestionSupabase(){
   const admin=puedeAdministrarSupabase();
   return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p>
     <button class="button button-outline" data-seccion="inicio">Volver a mi estudio</button></div>
+    ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
     <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
     ${admin?`<div><h2>Accesos</h2>
@@ -105,6 +135,8 @@ async function iniciarGestionSupabase(){
     }
   };
   estudio.querySelectorAll("[data-gestion-real]").forEach(b=>b.addEventListener("click",()=>cargar(b.dataset.gestionReal)));
+  mostrarAvisoPendientesClub();
+  actualizarPendientesClub();
   await cargar("alumnos");
 }
 async function pintarAlumnosSupabase(destino,admin){
@@ -223,11 +255,17 @@ async function pintarCuentasSupabase(destino){
 }
 
 async function pintarSolicitudesSupabase(destino){
-  const solicitudes=resultadoClub(await clienteClub.from("solicitudes_alumno")
-    .select("usuario,correo_acceso,datos,estado,fecha").order("fecha",{ascending:false}));
+  const consulta=()=>clienteClub.from("solicitudes_alumno")
+    .select("usuario,correo_acceso,datos,estado,fecha").order("fecha",{ascending:false});
+  const [pendientes,revisadas]=await Promise.all([
+    consulta().eq("estado","pendiente"),consulta().neq("estado","pendiente").limit(50)
+  ]).then(respuestas=>respuestas.map(resultadoClub));
+  const solicitudes=[...pendientes,...revisadas];
+  const estados={pendiente:"Pendiente de validar",aprobada:"Aprobada",rechazada:"Rechazada"};
   destino.innerHTML=`<section class="catalog-card"><h2>Solicitudes de registro</h2>
+    <p>${pendientes.length?textoPendientesClub(pendientes.length,"solicitud pendiente de validar","solicitudes pendientes de validar"):"No hay solicitudes pendientes de validar."}</p>
     ${solicitudes.length?`<ul class="fichas-list">${solicitudes.map((s,i)=>`<li><button type="button" data-revisar-alta="${i}">
-      ${escapeHTML(s.datos.nombre+" "+s.datos.apellidos)} <small>${escapeHTML(s.estado)}</small></button></li>`).join("")}</ul>`:
+      ${escapeHTML(s.datos.nombre+" "+s.datos.apellidos)} <small>${escapeHTML(estados[s.estado]||s.estado)}</small></button></li>`).join("")}</ul>`:
     "<p>Todavía no hay solicitudes.</p>"}</section><div data-detalle-solicitud></div>`;
   const detalle=destino.querySelector("[data-detalle-solicitud]");
   const etiquetas={
@@ -253,7 +291,10 @@ async function pintarSolicitudesSupabase(destino){
       resultadoClub(await clienteClub.rpc("mi_judo_revisar_alta",{
         objetivo:s.usuario,aprobar:datos.decision==="aprobar",programa:datos.programa
       }));
-    },()=>pintarSolicitudesSupabase(destino));
+    },async()=>{
+      await actualizarPendientesClub();
+      await pintarSolicitudesSupabase(destino);
+    });
   }));
 }
 

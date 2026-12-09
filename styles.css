@@ -143,3 +143,4 @@
 #resolver-progreso-club[hidden]{display:none}
 #estado-progreso-club:empty{display:none}
 #estado-progreso-club{color:#59636d;font-size:.875rem}
+[data-aviso-solicitudes-club][hidden]{display:none}
