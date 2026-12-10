@@ -4132,7 +4132,7 @@ function panelGrado(grado,seleccion){
   const bloques=bloquesGrado(grado);
   const contenido=bloques[seleccion]||[];
   return `<button class="text-button" data-seccion="grados">← Todos los grados</button>
-    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"&&grado>0?`<section class="catalog-card" data-citas-alumno="${escapeHTML(g.nombre)}"></section>`:""}
+    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"&&tienePrograma(g)?`<section class="catalog-card" data-citas-alumno="${escapeHTML(g.nombre)}"></section>`:""}
     ${dan?`<details class="catalog-card dan-intro"><summary><strong>Sobre este grado</strong></summary>
       <h2>${escapeHTML(dan.jpTitle)}</h2><p>${escapeHTML(dan.intro)}</p><blockquote><em>${escapeHTML(dan.quote)}</em></blockquote></details>`:""}
     <div class="repaso-modos grado-bloques" role="group" aria-label="Bloques del programa">
