@@ -231,7 +231,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
           estadoKihon.textContent = "Marca al menos una pregunta de Kihon.";
           return;
         }
-        const incompleto = [...kihon.querySelectorAll("select")].find(campo => !campo.validity.valid);
+        const incompleto = [...kihon.querySelectorAll("select")].find(campo => campo.willValidate && !campo.validity.valid);
         if (incompleto) {
           const grupo = incompleto.closest("details");
           if (grupo) grupo.open = true;
