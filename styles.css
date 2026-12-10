@@ -149,3 +149,12 @@
 .topbar-actions{flex-wrap:wrap;justify-content:flex-end}
 [data-espacio-club] .topbar{height:auto;min-height:72px}
 #contacto-invitacion[hidden]{display:none}
+
+.examen-bloque {
+  padding: .65rem 0;
+  border-bottom: 1px solid #ddd;
+}
+.examen-bloque summary { cursor: pointer; }
+.examen-bloque li { margin-block: .55rem; }
+.examen-bloque textarea { display: block; width: 100%; }
+.examen-nota { white-space: pre-wrap; overflow-wrap: anywhere; }

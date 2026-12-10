@@ -19,6 +19,9 @@ async function datosFichaSupabase(id){
   ]);
   return {contacto:resultadoClub(contacto),grados:resultadoClub(grados),temporadas:resultadoClub(temporadas),detalles:resultadoClub(detalles)};
 }
+function listadoGradosFichaClub(grados){
+  return grados.length?`<ul>${grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Sin grados registrados.</p>";
+}
 function mostrarDatosFichaClub(ficha,datos){
   const campos=[["Nombre",ficha.nombre],["Apellidos",ficha.apellidos],["Fecha de nacimiento",ficha.nacimiento],
     ["Teléfono",datos.contacto?.telefono],["Correo de contacto",datos.contacto?.correo],["Programa",alcancesEstudio[ficha.alcance]],["Profesor asignado",datos.detalles?.profesor||"Sin asignar"]];
@@ -28,7 +31,7 @@ function mostrarDatosFichaClub(ficha,datos){
   if(responsable)campos.push(["Persona responsable",responsable.nombre],["Relación",responsable.relacion],
     ["Teléfono de la persona responsable",responsable.telefono],["Correo de la persona responsable",responsable.correo]);
   return `${listaDatosPerfil(campos)}
-    <h3>Grados aprobados</h3>${datos.grados.length?`<ul>${datos.grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Sin grados registrados.</p>"}
+    <h3>Grados aprobados</h3><div data-grados-ficha>${listadoGradosFichaClub(datos.grados)}</div>
     <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
 }
 function panelMiFichaSupabase(){
@@ -120,6 +123,9 @@ async function iniciarGestionSupabase(){
   if(!destino||!puedeEnsenarSupabase())return;
   const admin=puedeAdministrarSupabase();
   const cargar=async apartado=>{
+    if(destino.querySelector("[data-editor-examen][aria-busy=true]"))return;
+    if(destino.querySelector("[data-editor-examen] form") &&
+      !window.confirm("¿Quieres descartar el examen abierto y sus notas?"))return;
     destino.textContent="Cargando…";
     try {
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(destino);
@@ -141,23 +147,46 @@ async function iniciarGestionSupabase(){
 }
 async function pintarAlumnosSupabase(destino,admin){
   const consulta=clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance");
-  if(!admin)consulta.eq("profesor",window.miJudoSesionReal.cuenta.usuario);
-  const alumnos=resultadoClub(await consulta.order("apellidos"));
+  const alumnos=resultadoClub(await (admin?consulta.order("apellidos"):clienteClub.rpc("mi_judo_alumnos_examen")));
   const profesores=admin?await listarProfesoresSupabase():[];
   destino.innerHTML=`<section class="catalog-card"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
     ${admin?'<button type="button" class="button button-dark" data-alumno-nuevo>Nueva ficha</button>':""}
-    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}</section><div data-detalle-real></div>`;
+    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Sin grado registrado")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}</section><div data-detalle-real></div>`;
   const detalle=destino.querySelector("[data-detalle-real]");
+  let apertura=0;
   const abrir=async ficha=>{
+    if(detalle.querySelector("[data-editor-examen][aria-busy=true]"))return;
+    if(detalle.querySelector("[data-editor-examen] form") &&
+      !window.confirm("¿Quieres descartar el examen abierto y sus notas?"))return;
+    const turno=++apertura;
     detalle.textContent="Cargando ficha…";
     try {
       const datos=ficha?await datosFichaSupabase(ficha.id):null;
+      if(turno!==apertura)return;
       detalle.innerHTML=`<section class="catalog-card"><h2>${ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"}</h2>
         ${datos?mostrarDatosFichaClub(ficha,datos):""}${admin?formularioFichaSupabase(ficha,profesores):formularioProgramaSupabase(ficha)}
-        ${ficha?formularioHistorialSupabase():""}<p role="status"></p></section>`;
+        ${ficha?formularioHistorialSupabase(admin):""}<p role="status"></p></section>
+        ${admin?"":seccionExamenDocente()}`;
       conectarFichaSupabase(detalle,ficha,datos,guardada=>ficha?abrir(guardada||ficha):pintarAlumnosSupabase(destino,admin));
+      if(!admin){
+        const examen=detalle.querySelector("[data-editor-examen]").closest("section");
+        const gradoFicha=examen.querySelector("[data-grado-actual]");
+        gradoFicha.textContent=ficha.grado_actual??"Sin grado registrado";
+        const gradosFicha=detalle.querySelector("[data-grados-ficha]");
+        await pintarExamenDocente(examen,ficha,(grado,acta)=>{
+          gradoFicha.textContent=grado??"Sin grado registrado";
+          if(acta?.promocion){
+            const fecha=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Madrid"}).format(new Date(acta.fecha_cierre));
+            datos.grados.unshift({grado,fecha});
+            gradosFicha.innerHTML=listadoGradosFichaClub(datos.grados);
+          }
+          const indice=alumnos.findIndex(a=>a.id===ficha.id);
+          alumnos[indice].grado_actual=grado;
+          destino.querySelector(`[data-grado-lista="${indice}"]`).textContent=gradoFicha.textContent;
+        });
+      }
     } catch(error){
-      detalle.textContent=mensajeClub(error);
+      if(turno===apertura)detalle.textContent=mensajeClub(error);
     }
   };
   destino.querySelector("[data-alumno-nuevo]")?.addEventListener("click",()=>abrir(null));
@@ -175,11 +204,11 @@ function formularioFichaSupabase(ficha,profesores){
     <button class="button button-dark">Guardar ficha</button>
   </form>`;
 }
-function formularioHistorialSupabase(){
-  return `<details><summary>Registrar grado</summary><form class="club-form" data-guardar-grado>
+function formularioHistorialSupabase(admin){
+  return `${admin?`<details><summary>Registrar grado</summary><form class="club-form" data-guardar-grado>
     <label>Grado<select name="grado">${gradosDocencia.map(g=>`<option>${escapeHTML(g)}</option>`).join("")}</select></label>
     <label>Fecha<input class="catalog-input" type="date" name="fecha" required></label><button class="button button-dark">Guardar grado</button>
-    </form></details>
+    </form></details>`:""}
     <details><summary>Registrar temporada</summary><form class="club-form" data-guardar-temporada>
     <label>Año inicial<input class="catalog-input" type="number" min="1900" max="2099" name="temporada" required></label>
     <label>Federación<input class="catalog-input" name="federacion" required></label>

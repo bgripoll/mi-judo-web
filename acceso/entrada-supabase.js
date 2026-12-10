@@ -7,7 +7,7 @@ const scriptsAdministracion=["admin/panel.js","admin/gestion.js"];
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.3.0";
+    script.src=ruta+"?v=2.4.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -55,6 +55,7 @@ async function abrirMiJudo(){
       resolverProgresoClub(boton.dataset.resolverProgreso==="local")));
     for(const ruta of scriptsComunes)await cargarScriptClub(ruta);
     if(espacioClub==="admin")for(const ruta of scriptsAdministracion)await cargarScriptClub(ruta);
+    if(espacioClub==="profesor")await cargarScriptClub("profesor/examenes.js");
     await cargarScriptClub("catalogo.js");
     if(espacioClub==="admin"){
       actualizarPendientesClub();
