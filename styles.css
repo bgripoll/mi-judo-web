@@ -158,3 +158,8 @@
 .examen-bloque li { margin-block: .55rem; }
 .examen-bloque textarea { display: block; width: 100%; }
 .examen-nota { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.examen-bloque fieldset { margin: .55rem 0; min-width: 0; }
+.examen-resumen { overflow-x: auto; }
+.examen-resumen table { width: 100%; border-collapse: collapse; }
+.examen-resumen th, .examen-resumen td { padding: .45rem; text-align: left; border-bottom: 1px solid #ddd; }

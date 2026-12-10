@@ -4271,7 +4271,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     </section>
     ${panelCitas()}<div class="inicio-paneles">${panelExamen(ultimo.grado)}
       <section class="catalog-card"><h2>Próxima clase</h2><div id="lista-clase"></div></section>
-    </div>${panelCopia()}`;
+    </div>${window.miJudoSesionReal?"":panelCopia()}`;
   }
   if(pagina==="grados"&&!g){
     contenido=[["kyu","Kyus","Cinturones de color"],["dan","Danes","Cinturón negro"]].filter(([grupo])=>grupoVisible(grupo)).map(([grupo,nombre,subtitulo])=>

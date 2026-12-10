@@ -74,7 +74,7 @@ async function iniciarSincronizacionClub(usuario){
   };
   if(sincronizacionClub.conflicto)estadoProgresoClub("Otro dispositivo ha actualizado tu progreso. Elige qué copia conservar.",true);
   else if(local)programarGuardadoClub();
-  else estadoProgresoClub("Progreso sincronizado");
+  else estadoProgresoClub("");
 }
 function guardarProgresoLocal(clave,valor){
   const estado=sincronizacionClub;
@@ -113,7 +113,7 @@ async function sincronizarProgresoClub(){
       estado.pendiente=JSON.stringify(estado.datos)!==copia;
       guardarPendientesClub();
       if(estado.pendiente)programarGuardadoClub();
-      else estadoProgresoClub("Progreso sincronizado");
+      else estadoProgresoClub("");
     } catch {
       estadoProgresoClub("Progreso pendiente de sincronizar en este dispositivo.");
     } finally {estado.enviando=null;}

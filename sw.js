@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "mi-judo-tecnicas-";
-const CACHE_NAME = CACHE_PREFIX + "v2.4.0";
+const CACHE_NAME = CACHE_PREFIX + "v2.7.0";
 const publicos = ["./styles.css","./icon.svg","./logo-ju-goka.webp","./manifest.webmanifest"];
 const recursos = new Set(publicos.map(ruta=>new URL(ruta,self.registration.scope).href));
 
