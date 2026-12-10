@@ -144,3 +144,8 @@
 #estado-progreso-club:empty{display:none}
 #estado-progreso-club{color:#59636d;font-size:.875rem}
 [data-aviso-solicitudes-club][hidden]{display:none}
+#navegacion[hidden]{display:none}
+#espacios-club{display:flex;flex-wrap:wrap;gap:4px 12px}
+.topbar-actions{flex-wrap:wrap;justify-content:flex-end}
+[data-espacio-club] .topbar{height:auto;min-height:72px}
+#contacto-invitacion[hidden]{display:none}

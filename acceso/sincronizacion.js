@@ -36,8 +36,7 @@ function guardarPendientesClub(){
   const estado=sincronizacionClub;
   if(!estado)return;
   try {
-    if(estado.pendiente)localStorage.setItem(estado.clave,JSON.stringify({revision:estado.revision,datos:estado.datos}));
-    else localStorage.removeItem(estado.clave);
+    if(!estado.pendiente)localStorage.removeItem(estado.clave);
   } catch {
     // Conserva una copia en memoria si no hay almacenamiento local.
   }
@@ -126,12 +125,11 @@ async function resolverProgresoClub(conservarLocal){
   try {
     const remoto=await leerProgresoServidor(estado.usuario);
     if(!conservarLocal){
-      localStorage.setItem(estado.clave+":copia-anterior",JSON.stringify(estado.datos));
       localStorage.removeItem(estado.clave);
+      estado.pendiente=false;
       location.reload();
       return;
     }
-    localStorage.setItem(estado.clave+":copia-anterior",JSON.stringify(remoto.datos));
     estado.revision=remoto.revision;
     estado.conflicto=false;
     guardarPendientesClub();
@@ -143,4 +141,10 @@ async function resolverProgresoClub(conservarLocal){
 window.addEventListener("online",sincronizarProgresoClub);
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden")sincronizarProgresoClub();
+});
+
+window.addEventListener("beforeunload",evento=>{
+  if(!sincronizacionClub?.pendiente)return;
+  evento.preventDefault();
+  evento.returnValue="";
 });

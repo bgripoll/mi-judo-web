@@ -1,73 +1,55 @@
 <!doctype html>
 <html lang="es">
 <head>
+  <base href="../">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mis alumnos · Mi Judo</title>
-  <link rel="stylesheet" href="../styles.css">
-  <link rel="stylesheet" href="profesor.css">
-  <meta http-equiv="refresh" content="0; url=../index.html">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a27">
+  <meta name="description" content="Programa de judo por cinturones y catálogo de estudio.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>Mi Judo · Programa Ju-Goka</title>
 </head>
-<body class="docencia">
+<body data-diseno="inferior" data-espacio-club="profesor">
   <header class="topbar">
-    <a class="brand" href="../index.html"><img class="club-logo" src="../logo-ju-goka.webp" width="46" height="46" alt=""><span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka</small></span></a>
-    <a class="text-button" href="../index.html">Volver a mi estudio</a>
+    <a class="brand" href="#" data-seccion="inicio" aria-label="Mi Judo, inicio">
+      <img class="club-logo" src="logo-ju-goka.webp" width="46" height="46" alt="">
+      <span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka · v2.3.0</small></span>
+    </a>
+    <div class="topbar-actions">
+      <nav id="espacios-club" aria-label="Espacios del club"></nav>
+      <a class="text-button" href="acceso/index.html" data-entrar-club>Iniciar sesión</a>
+      <button class="text-button" type="button" data-salir-club hidden>Cerrar sesión</button>
+      <button class="text-button" type="button" data-seccion="administracion" data-modo-admin hidden>Gestión del club</button>
+      <a class="text-button" href="profesor/index.html" data-modo-profesor hidden>Modo profesor</a>
+      <button class="icon-button" type="button" data-seccion="perfil" aria-label="Mi ficha" title="Mi ficha">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+      </button>
+      <button class="icon-button" id="install-button" type="button" aria-label="Instalar en el móvil" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+      </button>
+    </div>
   </header>
+  <nav id="navegacion" aria-label="Secciones de Mi Judo" hidden></nav>
+
   <main class="page-wrap">
-    <p class="perfil-demo" id="modo-fichas">Prototipo de profesor · Datos ficticios</p>
-    <section id="alumnos" class="catalog-card" aria-labelledby="titulo-alumnos">
-      <h1 id="titulo-alumnos">Mis alumnos</h1>
-      <label for="buscar-alumno">Buscar por nombre o apellidos</label>
-      <input id="buscar-alumno" class="catalog-input" type="search" autocomplete="off">
-      <ul id="lista-alumnos" class="fichas-list"></ul>
-      <p id="sin-resultados" hidden>No hay alumnos que coincidan.</p>
-    </section>
-    <section id="ficha-alumno" hidden aria-labelledby="nombre-alumno">
-      <button type="button" class="text-button" id="volver">← Mis alumnos</button>
-      <header class="catalog-card">
-        <h1 id="nombre-alumno" tabindex="-1"></h1>
-        <p id="grado-actual"></p>
-        <p id="estado-actual"></p>
-      </header>
-      <section class="catalog-card">
-        <h2>Acceso al programa</h2>
-        <form id="form-acceso">
-          <label>Contenido disponible<select name="alcance"></select></label>
-          <button class="button button-dark" type="submit">Guardar acceso</button>
-        </form>
-        <a class="text-button" id="vista-alumno">Previsualizar como alumno</a>
-      </section>
-      <div class="perfil-cuadricula">
-        <section class="catalog-card">
-          <h2>Grados aprobados</h2>
-          <ol id="lista-grados" class="perfil-historial"></ol>
-          <details id="detalle-grado">
-            <summary>Registrar grado</summary>
-            <form id="form-grado">
-              <label>Grado<select name="grado" required></select></label>
-              <label>Fecha de aprobación<input type="date" name="fecha" required></label>
-              <button class="button button-dark" type="submit">Guardar grado</button>
-            </form>
-          </details>
-        </section>
-        <section class="catalog-card">
-          <h2>Temporadas federadas</h2>
-          <ol id="lista-temporadas" class="perfil-historial"></ol>
-          <details id="detalle-temporada">
-            <summary>Actualizar temporada</summary>
-            <form id="form-temporada">
-              <label>Año de inicio de la temporada<input type="number" name="inicio" min="1900" max="2099" step="1" required></label>
-              <label>Federación<input name="federacion" required maxlength="100"></label>
-              <label>Estado<select name="estado"><option>Pendiente</option><option>Confirmada</option><option>Baja</option></select></label>
-              <label>Número de licencia<input name="licencia" maxlength="60"></label>
-              <button class="button button-dark" type="submit">Guardar temporada</button>
-            </form>
-          </details>
-        </section>
-      </div>
-    </section>
-    <p id="aviso" role="status"></p>
+    <section class="page active" id="page-explorar" aria-label="Programa de judo">Comprobando acceso…</section>
   </main>
+
+  <dialog id="ficha" aria-labelledby="ficha-titulo"></dialog>
+  <div class="page-wrap">
+    <p id="estado-progreso-club" role="status"></p>
+    <div id="resolver-progreso-club" class="ficha-controls" hidden>
+      <button class="button button-outline" type="button" data-resolver-progreso="local">Guardar el progreso de este dispositivo</button>
+      <button class="button button-outline" type="button" data-resolver-progreso="remoto">Cargar el progreso de la cuenta</button>
+    </div>
+  </div>
+  <p id="aviso-sesion-club" class="page-wrap" role="status"></p>
+  <script src="vendor/supabase-2.120.0.js" defer></script>
+  <script src="acceso/supabase-club.js?v=2.1.0" defer></script>
+  <script src="acceso/sincronizacion.js" defer></script>
+  <script src="acceso/guardia-ruta.js" defer></script>
+  <script src="acceso/entrada-supabase.js?v=2.1.0" defer></script>
 </body>
 </html>

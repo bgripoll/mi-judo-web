@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aceptar invitación · Mi Judo</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="acceso.css">
+  <script src="../vendor/supabase-2.120.0.js" defer></script>
+  <script src="supabase-club.js?v=2.3.0" defer></script>
+  <script src="invitacion.js" defer></script>
+</head>
+<body class="pagina-acceso">
+  <main class="acceso-contenedor">
+    <section class="catalog-card">
+      <h1>Aceptar invitación al club</h1>
+      <p id="aviso-invitacion" role="status">Comprobando invitación…</p>
+      <form class="club-form" id="form-invitacion" hidden>
+        <label>Nombre y apellidos<input class="catalog-input" name="nombre" maxlength="160" required></label>
+        <label id="contacto-invitacion" hidden>Teléfono de contacto (opcional)<input class="catalog-input" type="tel" name="telefono" maxlength="40"></label>
+        <label>Contraseña<input class="catalog-input" name="clave" type="password" minlength="12" autocomplete="new-password" required></label>
+        <label>Repite la contraseña<input class="catalog-input" name="repeticion" type="password" minlength="12" autocomplete="new-password" required></label>
+        <button class="button button-dark">Confirmar y activar mi cuenta</button>
+      </form>
+      <p><a class="text-button" href="index.html">Ir a iniciar sesión</a></p>
+    </section>
+  </main>
+</body>
+</html>

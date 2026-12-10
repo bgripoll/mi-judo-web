@@ -1,7 +1,7 @@
 "use strict";
 
-const puedeAdministrarSupabase = () => window.miJudoSesionReal?.roles.some(rol=>rol==="administrador"||rol==="superadministrador");
-const puedeEnsenarSupabase = () => puedeAdministrarSupabase()||window.miJudoSesionReal?.roles.includes("profesor");
+const puedeAdministrarSupabase = () => (typeof espacioClub==="undefined"||espacioClub==="admin") && window.miJudoSesionReal?.roles.some(rol=>rol==="administrador"||rol==="superadministrador");
+const puedeEnsenarSupabase = () => puedeAdministrarSupabase()||((typeof espacioClub==="undefined"||espacioClub==="profesor")&&window.miJudoSesionReal?.roles.includes("profesor"));
 
 function resultadoClub(resultado){
   if(resultado.error)throw Error(resultado.error.message);
@@ -34,8 +34,8 @@ function mostrarDatosFichaClub(ficha,datos){
 function panelMiFichaSupabase(){
   const {cuenta,roles,ficha,fichaPropia,fichasFamiliares,vistaFamiliar}=window.miJudoSesionReal;
   const selector=fichasFamiliares?.length?`<nav aria-label="Fichas vinculadas">
-    ${fichaPropia?'<a class="text-button" href="index.html">Mi propia ficha</a>':""}
-    ${fichasFamiliares.map(f=>`<a class="text-button" href="index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}</a>`).join(" · ")}
+    ${fichaPropia?'<a class="text-button" href="alumno/index.html#mi-ficha">Mi propia ficha</a>':""}
+    ${fichasFamiliares.map(f=>`<a class="text-button" href="familiar/index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}</a>`).join(" · ")}
   </nav>`:"";
   return `<section class="catalog-card"><h2>${escapeHTML(cuenta.nombre)}</h2>
     <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>${selector}
@@ -100,7 +100,7 @@ async function actualizarPendientesClub(){
 function panelGestionSupabase(){
   const admin=puedeAdministrarSupabase();
   return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p>
-    <button class="button button-outline" data-seccion="inicio">Volver a mi estudio</button></div>
+    <a class="button button-outline" href="index.html">Cambiar de espacio</a></div>
     ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
     <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
@@ -395,10 +395,10 @@ async function pintarProfesoresSupabase(destino){
 }
 async function pintarInvitacionesSupabase(destino){
   const [invitaciones,alumnos]=await Promise.all([
-    clienteClub.from("invitaciones_club").select("id,correo,nombre,rol,estado,creada").order("creada",{ascending:false}).then(resultadoClub),
+    clienteClub.from("invitaciones_club").select("id,correo,nombre,rol,estado,creada,vence_en").order("creada",{ascending:false}).then(resultadoClub),
     clienteClub.from("alumnos_club").select("id,usuario,nombre,apellidos").order("apellidos").then(resultadoClub)
   ]);
-  const estados={enviando:"Enviando",enviada:"Pendiente de aceptación",fallida:"Envío fallido",aceptada:"Aceptada",cancelada:"Cancelada"};
+  const estados={enviando:"Enviando",enviada:"Pendiente de aceptación",fallida:"Envío fallido",aceptada:"Aceptada",cancelada:"Cancelada",caducada:"Caducada"};
   destino.innerHTML=`<section class="catalog-card"><h2>Invitaciones</h2>
     <form class="club-form" data-invitar-club>
       <label>Nombre y apellidos<input class="catalog-input" name="nombre" maxlength="160" required></label>
@@ -408,7 +408,7 @@ async function pintarInvitacionesSupabase(destino){
       <button class="button button-dark">Enviar invitación</button>
     </form><p role="status"></p><h3>Invitaciones enviadas</h3>
     ${invitaciones.length?`<ul class="perfil-historial">${invitaciones.map((i,n)=>`<li><strong>${escapeHTML(i.nombre)}</strong>
-      <span>${escapeHTML(i.correo)} · ${escapeHTML(rolesClub[i.rol])} · ${escapeHTML(estados[i.estado]||i.estado)}</span>
+      <span>${escapeHTML(i.correo)} · ${escapeHTML(rolesClub[i.rol])} · ${escapeHTML(estados[i.estado==="enviada"&&Date.parse(i.vence_en)<=Date.now()?"caducada":i.estado]||i.estado)}</span>
       ${i.estado==="enviada"?`<button class="text-button" type="button" data-cancelar-invitacion="${n}">Cancelar invitación</button>`:""}</li>`).join("")}</ul>`:"<p>No hay invitaciones registradas.</p>"}</section>`;
   const form=destino.querySelector("[data-invitar-club]");
   const {rol,ficha}=form.elements;

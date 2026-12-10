@@ -5,14 +5,24 @@ const configuracionSupabase = Object.freeze({
   clave: "sb_publishable_kcivRxrnf337bErXytfI3Q_TGGMgLjs"
 });
 const paginaClaveClub=location.pathname.endsWith("/contrasena.html");
-const fragmentoClub=paginaClaveClub?new URLSearchParams(location.hash.slice(1)):null;
+const paginaInvitacionClub=location.pathname.endsWith("/invitacion.html");
+const paginaEnlaceClub=paginaClaveClub||paginaInvitacionClub;
+const fragmentoClub=paginaEnlaceClub?new URLSearchParams(location.hash.slice(1)):null;
 const tipoEnlaceClub=fragmentoClub?.get("type");
 const tokenEnlaceClub=fragmentoClub?.get("access_token");
+const claveSesionWebClub="mi-judo-supabase-auth-v2";
+try { localStorage.removeItem("mi-judo-supabase-auth-v1"); } catch {}
+const almacenamientoSesionWeb={
+  getItem:clave=>sessionStorage.getItem(clave),
+  setItem:(clave,valor)=>sessionStorage.setItem(clave,valor),
+  removeItem:clave=>sessionStorage.removeItem(clave)
+};
 const clienteClub = supabase.createClient(configuracionSupabase.url, configuracionSupabase.clave, {
   auth:{
-    detectSessionInUrl:Boolean(paginaClaveClub&&tokenEnlaceClub&&["recovery","invite"].includes(tipoEnlaceClub)),
-    storageKey:paginaClaveClub?"mi-judo-supabase-cambio-v1":"mi-judo-supabase-auth-v1",
-    persistSession:!paginaClaveClub
+    detectSessionInUrl:Boolean(tokenEnlaceClub&&((paginaClaveClub&&tipoEnlaceClub==="recovery")||(paginaInvitacionClub&&tipoEnlaceClub==="invite"))),
+    storageKey:paginaEnlaceClub?"mi-judo-supabase-cambio-v1":claveSesionWebClub,
+    storage:paginaEnlaceClub?undefined:almacenamientoSesionWeb,
+    persistSession:!paginaEnlaceClub
   }
 });
 
@@ -29,7 +39,7 @@ async function cuentaSupabaseClub(){
   return {cuenta:cuenta.data,roles:roles.data.map(r=>r.rol),ficha:ficha.data};
 }
 
-async function prepararVistaFamiliar(perfil){
+async function prepararVistaFamiliar(perfil,forzar=false){
   if(!perfil.roles.includes("familiar"))return;
   const {data:vinculos,error}=await clienteClub.from("vinculos_familiares").select("alumno").eq("familiar",perfil.cuenta.usuario);
   if(error)throw error;
@@ -41,7 +51,7 @@ async function prepararVistaFamiliar(perfil){
   perfil.fichasFamiliares=fichas.filter(f=>f.id!==perfil.fichaPropia?.id);
   const solicitada=new URLSearchParams(location.search).get("ficha");
   const elegida=perfil.fichasFamiliares.find(f=>f.id===solicitada)
-    || (!perfil.fichaPropia?perfil.fichasFamiliares[0]:null);
+    || ((forzar||!perfil.fichaPropia)?perfil.fichasFamiliares[0]:null);
   if(elegida){
     perfil.ficha=elegida;
     perfil.vistaFamiliar=true;

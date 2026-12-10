@@ -14,9 +14,10 @@
   <header class="topbar">
     <a class="brand" href="#" data-seccion="inicio" aria-label="Mi Judo, inicio">
       <img class="club-logo" src="logo-ju-goka.webp" width="46" height="46" alt="">
-      <span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka · v2.2.1</small></span>
+      <span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka · v2.3.0</small></span>
     </a>
     <div class="topbar-actions">
+      <nav id="espacios-club" aria-label="Espacios del club"></nav>
       <a class="text-button" href="acceso/index.html" data-entrar-club>Iniciar sesión</a>
       <button class="text-button" type="button" data-salir-club hidden>Cerrar sesión</button>
       <button class="text-button" type="button" data-seccion="administracion" data-modo-admin hidden>Gestión del club</button>
@@ -47,6 +48,7 @@
   <script src="vendor/supabase-2.120.0.js" defer></script>
   <script src="acceso/supabase-club.js?v=2.1.0" defer></script>
   <script src="acceso/sincronizacion.js" defer></script>
+  <script src="acceso/guardia-ruta.js" defer></script>
   <script src="acceso/entrada-supabase.js?v=2.1.0" defer></script>
 </body>
 </html>

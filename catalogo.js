@@ -4217,6 +4217,11 @@ function panelPerfil(perfil,profesores){
   </section>`;
 }
 function mostrar(pagina,grado=null,bloque=null,lectura=null){
+  if(typeof espacioClub!=="undefined"){
+    if(espacioClub==="profesor")pagina="administracion";
+    else if(espacioClub==="familiar")pagina="perfil";
+    else if(espacioClub==="admin"&&!["administracion","tecnicas","conceptos"].includes(pagina))pagina="administracion";
+  }
   if((window.miJudoSesionReal?!puedeEnsenarSupabase():(accesoEstudio||!puedeGestionarClub()))&&pagina==="administracion")pagina="inicio";
   if(grado!==null&&!gradoVisible(grado))grado=null;
   detenerCitas();
@@ -4294,7 +4299,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   if(pagina==="administracion")contenido=window.miJudoSesionReal?panelGestionSupabase():panelAdministracion();
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
   if(pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
-  if(edicionClubActiva&&puedeEditarContenidoClub())contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
+  if(typeof edicionClubActiva!=="undefined"&&edicionClubActiva&&puedeEditarContenidoClub())contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
   if(accesoEstudio&&!window.miJudoSesionReal){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
@@ -4518,7 +4523,7 @@ function fichaDeTecnica({item,grado,indice,id,ficha,video,notaId}){
   return `<header class="tai-cabecera">
     <form method="dialog"><button class="tai-volver" autofocus>← Volver</button></form>
     <div><h2 id="ficha-titulo">${escapeHTML(nombreTecnica(item))}</h2><p class="tai-traduccion">${escapeHTML(traduccion||ficha.traduccion)}</p><p>${escapeHTML(item.category)}</p></div>
-    ${lapizFichaClub(indice)}
+    ${typeof lapizFichaClub==="function"?lapizFichaClub(indice):""}
   </header>
   <div class="tai-contenido">
     <section class="tai-intro"><h3>Para entenderlo sin líos</h3><p>${escapeHTML(ficha.facil)}</p></section>
@@ -4569,7 +4574,7 @@ function abrirFicha(indice){
   const cabecera=`<header class="tai-cabecera">
     <form method="dialog"><button class="tai-volver" autofocus>← Volver</button></form>
     <div><h2 id="ficha-titulo">${escapeHTML(nombreKihon(item))}</h2><p>Kihon</p></div>
-    ${lapizFichaClub(indice)}
+    ${typeof lapizFichaClub==="function"?lapizFichaClub(indice):""}
   </header>`;
   const requisitos=`<section><h3>Grados que lo piden</h3><ul>${programas.map(fila=>{
     const nombre=escapeHTML(grados[fila.grado].nombre);
@@ -4692,4 +4697,5 @@ salidaClub.addEventListener("click",()=>{
 });
 }
 consolidarFichas(state);
-mostrar(window.miJudoSesionReal&&location.hash==="#mi-ficha"?"perfil":"inicio");
+mostrar(typeof espacioClub!=="undefined"&&["admin","profesor"].includes(espacioClub)?"administracion":
+  window.miJudoSesionReal&&location.hash==="#mi-ficha"?"perfil":"inicio");

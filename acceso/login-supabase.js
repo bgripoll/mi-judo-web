@@ -19,7 +19,8 @@ formularioLogin.addEventListener("submit",async evento=>{
     }
     const perfil=await cuentaSupabaseClub();
     if(!perfil){
-      location.replace("registro.html");
+      await clienteClub.auth.signOut({scope:"local"});
+      avisoLogin.textContent="Tu cuenta aún no tiene acceso al club. Abre tu invitación o contacta con administración.";
       return;
     }
     location.replace("../index.html");
