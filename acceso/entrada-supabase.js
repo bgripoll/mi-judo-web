@@ -7,7 +7,7 @@ const scriptsAdministracion=["admin/panel.js","admin/gestion.js"];
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.7.1";
+    script.src=ruta+"?v=2.8.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -55,8 +55,16 @@ async function abrirMiJudo(){
       resolverProgresoClub(boton.dataset.resolverProgreso==="local")));
     for(const ruta of scriptsComunes)await cargarScriptClub(ruta);
     if(espacioClub==="admin")for(const ruta of scriptsAdministracion)await cargarScriptClub(ruta);
-    if(espacioClub==="profesor")await cargarScriptClub("profesor/examenes.js");
+    if(["alumno","profesor"].includes(espacioClub))await cargarScriptClub("acceso/citas-examen.js");
+    if(espacioClub==="profesor") {
+      await cargarScriptClub("profesor/citas.js");
+      await cargarScriptClub("profesor/examenes.js");
+    }
     await cargarScriptClub("catalogo.js");
+    if(espacioClub==="alumno")window.addEventListener("focus",()=>{
+      const zona=document.querySelector("[data-citas-alumno]");
+      if(zona&&!zona.querySelector("button:disabled, input:disabled"))pintarCitasAlumno(zona);
+    });
     if(espacioClub==="admin"){
       actualizarPendientesClub();
       window.addEventListener("focus",actualizarPendientesClub);

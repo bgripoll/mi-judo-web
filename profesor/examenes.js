@@ -144,6 +144,20 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
   const historial = zona.querySelector("[data-historial-examen]");
   const aviso = zona.querySelector("[data-aviso-examen]");
 
+  const citas = zona.querySelector("[data-citas-profesor]");
+  let citaSeleccionada = null;
+  function iniciarCita(cita) {
+    if(elegir.querySelector("button").disabled)return;
+    elegir.elements.objetivo.value = cita.grado;
+    if (elegir.elements.objetivo.value !== cita.grado) {
+      aviso.textContent = "El grado de esta cita ya no está disponible en el programa del alumno.";
+      return;
+    }
+    citaSeleccionada = cita;
+    elegir.requestSubmit();
+    citaSeleccionada = null;
+  }
+
   const actualizar = async () => {
     const datos = resultadoClub(await clienteClub.rpc("mi_judo_preparar_examen", {ficha: ficha.id}));
     actualizarGrado(datos.grado_actual);
@@ -177,12 +191,18 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
         }
       });
     });
+    try {
+      await pintarCitasDocente(citas,ficha,datos.grados,iniciarCita);
+    } catch(error) {
+      citas.textContent=mensajeClub(error);
+    }
   };
 
   elegir.addEventListener("submit", async evento => {
     evento.preventDefault();
     if (editor.querySelector("form") && !window.confirm("¿Quieres descartar las notas del examen abierto?")) return;
     const objetivo = elegir.elements.objetivo.value;
+    const cita = citaSeleccionada;
     const boton = elegir.querySelector("button");
     boton.disabled = true;
     aviso.textContent = "Cargando temario…";
@@ -191,7 +211,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
       const idActa = crypto.randomUUID();
       const programa = programaExamenDocente(temario, objetivo);
       editor.innerHTML = `<form class="club-form">
-        <h3>Examen de ${escapeHTML(objetivo)}</h3>
+        <h3>Examen de ${escapeHTML(objetivo)} · ${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h3>
         <p>Marca las técnicas y los conceptos que preguntes para abrir su valoración.</p>
         <label>Observaciones generales<textarea class="catalog-input" name="observaciones" maxlength="4000"></textarea></label>
         <div data-kihon-examen>${bloquesExamenDocente(programa, controlesValoracionDocente, "kihon")}</div>
@@ -206,6 +226,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
           <option value="APTO">APTO</option><option>NO APTO</option></select></label>
         <div class="ficha-controls">
           <button type="submit" class="button button-dark">Cerrar acta</button>
+          <button type="button" class="button button-outline" data-volver-ficha-examen>Volver a la ficha</button>
           <button type="button" class="button button-outline" data-descartar-examen>Descartar examen</button>
         </div>
       </form>`;
@@ -215,6 +236,10 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
       const kihon = form.querySelector("[data-kihon-examen]");
       const estadoKihon = form.querySelector("[data-estado-kihon]");
       const resultado = form.elements.resultado;
+      form.addEventListener("focusin", e=>{if(e.target.name) editor.dataset.ultimoCampo=e.target.name;});
+      form.querySelector("[data-volver-ficha-examen]").addEventListener("click",()=>{
+        if(editor.getAttribute("aria-busy")!=="true") zona.dispatchEvent(new CustomEvent("mi-judo-volver-ficha",{bubbles:true}));
+      });
       let kihonComprobado = false;
       function actualizarResultado() {
         const preguntas = valoracionesExamenDocente(form, programa);
@@ -303,8 +328,8 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
         editor.setAttribute("aria-busy", "true");
         aviso.textContent = "Guardando acta…";
         try {
-          const acta = resultadoClub(await clienteClub.rpc("mi_judo_cerrar_examen_valorado", {
-            acta_id: idActa, ficha: ficha.id, objetivo, calificacion,
+          const acta = resultadoClub(await clienteClub.rpc(cita?"mi_judo_cerrar_examen_citado":"mi_judo_cerrar_examen_valorado", {
+            ...(cita?{cita_id:cita.id}:{}), acta_id: idActa, ficha: ficha.id, objetivo, calificacion,
             ejecucion: datos.get("observaciones").trim(), conocimiento: "", detalle
           }));
           editor.replaceChildren();
@@ -342,6 +367,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
 function seccionExamenDocente() {
   return `<section class="catalog-card">
     <h2>Examen de grado</h2>
+    <div data-citas-profesor></div>
     <p>Grado actual <strong data-grado-actual></strong></p>
     <form class="club-form" data-elegir-examen hidden>
       <label>Grado a examinar<select name="objetivo" required></select></label>

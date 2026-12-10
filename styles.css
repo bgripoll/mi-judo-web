@@ -163,3 +163,9 @@
 .examen-resumen { overflow-x: auto; }
 .examen-resumen table { width: 100%; border-collapse: collapse; }
 .examen-resumen th, .examen-resumen td { padding: .45rem; text-align: left; border-bottom: 1px solid #ddd; }
+
+.cabecera-ficha-docente { position: sticky; top: 0; z-index: 2; }
+.cabecera-ficha-docente .ficha-controls { flex-wrap: wrap; }
+.cabecera-ficha-docente [aria-current="true"] { border-color: currentColor; font-weight: 700; }
+.cita-examen { margin-block: .85rem; padding-block: .7rem; border-top: 1px solid currentColor; }
+.cita-examen .examen-nota { white-space: pre-wrap; overflow-wrap: anywhere; }

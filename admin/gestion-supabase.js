@@ -115,7 +115,7 @@ function panelGestionSupabase(){
       <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
       <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
     </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
-    <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>`:""}
+    <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>`:'<button class="text-button" type="button" data-gestion-real="examenes">Solicitudes de examen</button>'}
     </nav></details><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
 }
 async function iniciarGestionSupabase(){
@@ -126,6 +126,8 @@ async function iniciarGestionSupabase(){
     if(destino.querySelector("[data-editor-examen][aria-busy=true]"))return;
     if(destino.querySelector("[data-editor-examen] form") &&
       !window.confirm("¿Quieres descartar el examen abierto y sus notas?"))return;
+    if(destino.querySelector("[data-borradores-docente]")?.dataset.borradoresDocente==="true"&&
+      !window.confirm("Hay exámenes en curso de otros alumnos. ¿Quieres salir de la lista y descartarlos?"))return;
     destino.textContent="Cargando…";
     try {
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(destino);
@@ -135,6 +137,7 @@ async function iniciarGestionSupabase(){
       else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(destino);
       else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
       else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(destino);
+      else if(apartado==="examenes"&&!admin)await pintarBandejaExamen(destino,cita=>pintarAlumnosSupabase(destino,false,cita));
       else await pintarAlumnosSupabase(destino,admin);
     } catch(error){
       destino.textContent=mensajeClub(error);
@@ -145,36 +148,143 @@ async function iniciarGestionSupabase(){
   actualizarPendientesClub();
   await cargar("alumnos");
 }
-async function pintarAlumnosSupabase(destino,admin){
+async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   const consulta=clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance");
   const alumnos=resultadoClub(await (admin?consulta.order("apellidos"):clienteClub.rpc("mi_judo_alumnos_examen")));
   const profesores=admin?await listarProfesoresSupabase():[];
-  destino.innerHTML=`<section class="catalog-card"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
+  destino.innerHTML=`<section class="catalog-card" data-lista-alumnos data-borradores-docente="false"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
+    ${admin?"":'<label>Buscar alumno<input class="catalog-input" type="search" data-buscar-alumno></label>'}
     ${admin?'<button type="button" class="button button-dark" data-alumno-nuevo>Nueva ficha</button>':""}
     ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Sin grado registrado")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}</section><div data-detalle-real></div>`;
   const detalle=destino.querySelector("[data-detalle-real]");
+  const lista=destino.querySelector("[data-lista-alumnos]");
+  const buscar=lista.querySelector("[data-buscar-alumno]");
+  const normalizar=texto=>texto.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu,"");
+  const visibles=()=>alumnos.filter(a=>!buscar||normalizar(a.nombre+" "+a.apellidos).includes(normalizar(buscar.value.trim())));
+  buscar?.addEventListener("input",()=>{
+    const ids=new Set(visibles().map(a=>a.id));
+    lista.querySelectorAll("[data-ficha-real]").forEach(b=>b.closest("li").hidden=!ids.has(alumnos[b.dataset.fichaReal].id));
+  });
   let apertura=0;
-  const abrir=async ficha=>{
-    if(detalle.querySelector("[data-editor-examen][aria-busy=true]"))return;
-    if(detalle.querySelector("[data-editor-examen] form") &&
-      !window.confirm("¿Quieres descartar el examen abierto y sus notas?"))return;
+  const borradores=new Map();
+  let fichaAbierta=null;
+  let posicionLista=0;
+  const guardarVista=()=>{
+    const editor=detalle.querySelector("[data-editor-examen]");
+    if(editor?.getAttribute("aria-busy")==="true")return false;
+    if(fichaAbierta&&editor?.querySelector("form")) {
+      borradores.set(fichaAbierta.id,[...detalle.childNodes]);
+      lista.dataset.borradoresDocente="true";
+    }
+    return true;
+  };
+  const abrir=async (ficha,cita=null,conservar=true)=>{
+    if(conservar&&!guardarVista())return;
+    if(!lista.hidden)posicionLista=window.scrollY;
+    fichaAbierta=ficha;
+    if(ficha&&borradores.has(ficha.id)){
+      ++apertura;
+      lista.hidden=true;
+      detalle.replaceChildren(...borradores.get(ficha.id));
+      borradores.delete(ficha.id);
+      lista.dataset.borradoresDocente=String(borradores.size>0);
+      detalle.querySelector('[data-vista-ficha="resumen"]').click();
+      detalle.querySelector(".cabecera-ficha-docente h2").focus();
+      return;
+    }
+    if(!admin)lista.hidden=true;
     const turno=++apertura;
     detalle.textContent="Cargando ficha…";
     try {
       const datos=ficha?await datosFichaSupabase(ficha.id):null;
       if(turno!==apertura)return;
-      detalle.innerHTML=`<section class="catalog-card"><h2>${ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"}</h2>
+      const navegables=visibles();
+      const posicion=navegables.findIndex(a=>a.id===ficha?.id);
+      detalle.innerHTML=`${admin?"":`<header class="catalog-card cabecera-ficha-docente">
+        <div class="ficha-controls"><button type="button" class="button button-outline" data-volver-alumnos>Volver a alumnos</button>
+          <button type="button" class="button button-outline" data-adj="prev" ${posicion<=0?"disabled":""}>Anterior</button>
+          <button type="button" class="button button-outline" data-adj="next" ${posicion<0||posicion>=navegables.length-1?"disabled":""}>Siguiente</button></div>
+        <h2 tabindex="-1">${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h2><p data-grado-cabecera></p>
+        <nav class="ficha-controls" aria-label="Ficha del alumno">${[["resumen","Resumen"],["examenes","Exámenes"],["datos","Datos"]].map(([id,titulo])=>
+          `<button type="button" class="button button-outline" data-vista-ficha="${id}" aria-controls="ficha-docente-${id}">${titulo}</button>`).join("")}</nav>
+        </header><section class="catalog-card" id="ficha-docente-resumen"><h3>Seguimiento</h3><p data-estado-ficha></p>
+        <button class="button button-dark" type="button" data-ir-examen>Ver exámenes y citas</button></section>`}
+        <section class="catalog-card" id="ficha-docente-datos"><h2>${admin?(ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"):"Datos del alumno"}</h2>
         ${datos?mostrarDatosFichaClub(ficha,datos):""}${admin?formularioFichaSupabase(ficha,profesores):formularioProgramaSupabase(ficha)}
         ${ficha?formularioHistorialSupabase(admin):""}<p role="status"></p></section>
-        ${admin?"":seccionExamenDocente()}`;
-      conectarFichaSupabase(detalle,ficha,datos,guardada=>ficha?abrir(guardada||ficha):pintarAlumnosSupabase(destino,admin));
+        ${admin?"":`<div id="ficha-docente-examenes">${seccionExamenDocente()}</div>`}`;
+      conectarFichaSupabase(detalle,ficha,datos,guardada=>ficha?abrir(guardada||ficha,null,true):pintarAlumnosSupabase(destino,admin));
       if(!admin){
+        const ir=apartado=>{
+          ["resumen","examenes","datos"].forEach(id=>{
+            detalle.querySelector("#ficha-docente-"+id).hidden=id!==apartado;
+            detalle.querySelector(`[data-vista-ficha="${id}"]`).setAttribute("aria-current",id===apartado?"true":"false");
+          });
+        };
+        ir(cita?"examenes":"resumen");
+        const accion=detalle.querySelector("[data-ir-examen]");
+        const estado=detalle.querySelector("[data-estado-ficha]");
+        const resumenExamen=()=>{
+          const form=detalle.querySelector("[data-editor-examen] form");
+          const dudas=form&&[...form.querySelectorAll('select[name^="nota-"]')].some(c=>!c.matches(":disabled")&&c.value==="?");
+          const pendiente=detalle.querySelector("details[data-solicitud]");
+          const citaAgendada=detalle.querySelector("article[data-solicitud]");
+          const proponer=detalle.querySelector("[data-proponer-cita]");
+          accion.textContent=dudas?"Revisar valoraciones pendientes":form?"Continuar examen":
+            pendiente?"Revisar solicitud":citaAgendada?"Ver cita":proponer?"Proponer para examen":"Ver exámenes";
+          estado.textContent=form?"Hay un examen en curso.":pendiente?"Hay una solicitud pendiente de revisión.":
+            citaAgendada?citaAgendada.querySelector("h4").textContent:"";
+          return pendiente??citaAgendada??proponer;
+        };
+        detalle.querySelectorAll("[data-vista-ficha]").forEach(b=>b.addEventListener("click",()=>{
+          resumenExamen();
+          ir(b.dataset.vistaFicha);
+        }));
+        detalle.querySelector("#ficha-docente-examenes").addEventListener("mi-judo-citas-actualizadas",resumenExamen);
+        accion.addEventListener("click",()=>{
+          const entrada=resumenExamen();
+          ir("examenes");
+          const editor=detalle.querySelector("[data-editor-examen]");
+          const form=editor.querySelector("form");
+          const campo=form?.elements.namedItem(editor.dataset.ultimoCampo);
+          if(form){
+            if(campo&&!campo.matches(":disabled")){
+              const grupo=campo.closest("details");
+              if(grupo)grupo.open=true;
+              campo.focus();
+            } else form.querySelector("textarea").focus();
+          } else if(entrada?.tagName==="DETAILS"){
+            entrada.open=true;
+            entrada.querySelector("summary").focus();
+          } else entrada?.scrollIntoView({block:"center"});
+        });
+        detalle.querySelector("#ficha-docente-examenes").addEventListener("mi-judo-volver-ficha",()=>{
+          detalle.querySelector('[data-vista-ficha="resumen"]').click();
+          accion.focus();
+        });
+        detalle.querySelector("[data-volver-alumnos]").addEventListener("click",()=>{
+          if(!guardarVista())return;
+          ++apertura;
+          fichaAbierta=null;
+          detalle.replaceChildren();
+          lista.hidden=false;
+          const boton=lista.querySelector(`[data-ficha-real="${alumnos.indexOf(ficha)}"]`);
+          (boton??buscar).focus({preventScroll:true});
+          window.scrollTo(0,posicionLista);
+        });
+        detalle.querySelectorAll("[data-adj]").forEach(b=>b.addEventListener("click",()=>{
+          abrir(navegables[posicion+(b.dataset.adj==="prev"?-1:1)]);
+        }));
+        detalle.querySelector(".cabecera-ficha-docente h2").focus();
         const examen=detalle.querySelector("[data-editor-examen]").closest("section");
         const gradoFicha=examen.querySelector("[data-grado-actual]");
-        gradoFicha.textContent=ficha.grado_actual??"Sin grado registrado";
+        const gradoCabecera=detalle.querySelector("[data-grado-cabecera]");
+        gradoFicha.textContent=gradoCabecera.textContent=ficha.grado_actual??"Sin grado registrado";
+        resumenExamen();
         const gradosFicha=detalle.querySelector("[data-grados-ficha]");
         await pintarExamenDocente(examen,ficha,(grado,acta)=>{
           gradoFicha.textContent=grado??"Sin grado registrado";
+          gradoCabecera.textContent=gradoFicha.textContent;
           if(acta?.promocion){
             const fecha=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Madrid"}).format(new Date(acta.fecha_cierre));
             datos.grados.unshift({grado,fecha});
@@ -184,13 +294,28 @@ async function pintarAlumnosSupabase(destino,admin){
           alumnos[indice].grado_actual=grado;
           destino.querySelector(`[data-grado-lista="${indice}"]`).textContent=gradoFicha.textContent;
         });
+        if(turno!==apertura)return;
+        if(cita){
+          const solicitud=examen.querySelector(`[data-solicitud="${CSS.escape(cita.id)}"]`);
+          if(solicitud?.tagName==="DETAILS"){
+            solicitud.open=true;
+            solicitud.querySelector("summary").focus();
+          }
+        }
       }
     } catch(error){
-      if(turno===apertura)detalle.textContent=mensajeClub(error);
+      if(turno===apertura){
+        lista.hidden=false;
+        detalle.textContent=mensajeClub(error);
+      }
     }
   };
   destino.querySelector("[data-alumno-nuevo]")?.addEventListener("click",()=>abrir(null));
   destino.querySelectorAll("[data-ficha-real]").forEach(b=>b.addEventListener("click",()=>abrir(alumnos[b.dataset.fichaReal])));
+  if(citaInicial){
+    const ficha=alumnos.find(a=>a.id===citaInicial.alumno);
+    if(ficha)await abrir(ficha,citaInicial);
+  }
 }
 function formularioFichaSupabase(ficha,profesores){
   return `<form class="club-form" data-guardar-ficha>

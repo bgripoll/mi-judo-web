@@ -4132,6 +4132,7 @@ function panelGrado(grado,seleccion){
   const bloques=bloquesGrado(grado);
   const contenido=bloques[seleccion]||[];
   return `<button class="text-button" data-seccion="grados">← Todos los grados</button>
+    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"&&grado>0?`<section class="catalog-card" data-citas-alumno="${escapeHTML(g.nombre)}"></section>`:""}
     ${dan?`<details class="catalog-card dan-intro"><summary><strong>Sobre este grado</strong></summary>
       <h2>${escapeHTML(dan.jpTitle)}</h2><p>${escapeHTML(dan.intro)}</p><blockquote><em>${escapeHTML(dan.quote)}</em></blockquote></details>`:""}
     <div class="repaso-modos grado-bloques" role="group" aria-label="Bloques del programa">
@@ -4269,6 +4270,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
         </div>
       </div>
     </section>
+    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"?'<section class="catalog-card" data-citas-alumno=""></section>':""}
     ${panelCitas()}<div class="inicio-paneles">${panelExamen(ultimo.grado)}
       <section class="catalog-card"><h2>Próxima clase</h2><div id="lista-clase"></div></section>
     </div>${window.miJudoSesionReal?"":panelCopia()}`;
@@ -4304,6 +4306,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
   estudio.innerHTML=pagina==="inicio"?contenido:`<header class="study-head" ${g?`style="background:${g.color};color:${g.grupo==="dan"?"#fff":"#10202c"}"`:""}><h1>${titulo}</h1></header>${contenido}`;
+  if(typeof pintarCitasAlumno==="function")pintarCitasAlumno(estudio.querySelector("[data-citas-alumno]"));
   if(pagina==="administracion"){
     if(window.miJudoSesionReal)iniciarGestionSupabase();
     else iniciarPanelAdministracion();
