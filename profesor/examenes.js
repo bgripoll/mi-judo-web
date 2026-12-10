@@ -366,16 +366,18 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
 
 function seccionExamenDocente() {
   return `<section class="catalog-card">
-    <h2>Examen de grado</h2>
+    <h2>Exámenes</h2>
     <div data-citas-profesor></div>
-    <p>Grado actual <strong data-grado-actual></strong></p>
+    <span data-grado-actual hidden></span>
     <form class="club-form" data-elegir-examen hidden>
+      <h3>Examen sin cita</h3>
       <label>Grado a examinar<select name="objetivo" required></select></label>
       <button class="button button-dark">Preparar examen</button>
     </form>
     <div data-editor-examen></div>
     <p data-aviso-examen role="status"></p>
-    <h3>Mis actas cerradas</h3>
-    <div data-historial-examen></div>
+    <details class="examen-bloque"><summary>Actas cerradas</summary>
+      <div data-historial-examen></div>
+    </details>
   </section>`;
 }

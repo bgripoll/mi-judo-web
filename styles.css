@@ -110,15 +110,13 @@
 .perfil-historial span{display:block;color:#59636d}
 .topbar{gap:8px}
 .topbar .brand{min-width:0}
-.topbar-actions [data-modo-profesor],.docencia .topbar > a:last-child{text-align:center;line-height:1.2}
+.docencia .topbar > a:last-child{text-align:center;line-height:1.2}
 .club-form{display:grid;gap:12px}
 .club-form>label{display:grid;gap:4px}
 .club-form label:has(input[type=checkbox]){display:inline-flex;align-items:center;gap:6px;margin-inline-end:12px}
 .club-form select{min-height:44px;width:100%;font:inherit}
 .club-form fieldset{margin:0;border:1px solid var(--line);border-radius:8px}
-.topbar-actions [data-modo-admin]{text-align:center;line-height:1.2}
 @media(max-width:480px){
-  .topbar:has([data-modo-admin]){height:auto;min-height:72px;flex-wrap:wrap;padding-block:8px}
 }
 .club-form[hidden]{display:none}
 .club-lapiz{margin-inline-start:auto;min-width:44px;min-height:44px;font-size:1.35rem}
@@ -145,7 +143,6 @@
 #estado-progreso-club{color:#59636d;font-size:.875rem}
 [data-aviso-solicitudes-club][hidden]{display:none}
 #navegacion[hidden]{display:none}
-#espacios-club{display:flex;flex-wrap:wrap;gap:4px 12px}
 .topbar-actions{flex-wrap:wrap;justify-content:flex-end}
 [data-espacio-club] .topbar{height:auto;min-height:72px}
 #contacto-invitacion[hidden]{display:none}
@@ -169,3 +166,44 @@
 .cabecera-ficha-docente [aria-current="true"] { border-color: currentColor; font-weight: 700; }
 .cita-examen { margin-block: .85rem; padding-block: .7rem; border-top: 1px solid currentColor; }
 .cita-examen .examen-nota { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.filtros-lista-docente {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+}
+.filtros-lista-docente label { display: grid; gap: .25rem; }
+.filtros-lista-docente ~ .fichas-list button { width: 100%; }
+.navegacion-ficha-docente { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.navegacion-ficha-docente .ficha-controls { gap: .5rem; margin: 0; }
+.cabecera-ficha-docente nav { margin-bottom: 0; }
+.cabecera-ficha-docente nav [aria-current="true"] { background: var(--ink); color: white; }
+.grado-ficha-docente { margin-block: .4rem 1rem; }
+@media (max-width: 760px) {
+  .cabecera-ficha-docente { position: static; }
+}
+
+.menu-cuenta-club { position: relative; }
+.menu-cuenta-club summary { list-style: none; cursor: pointer; min-width: 44px; min-height: 44px; }
+.menu-cuenta-club summary::-webkit-details-marker { display: none; }
+.menu-cuenta-club[open] summary { background: var(--white); }
+.opciones-cuenta-club {
+  position: absolute; inset-block-start: calc(100% + .4rem); inset-inline-end: 0;
+  width: 12rem; padding: .3rem; background: var(--white); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: var(--shadow);
+}
+.opciones-cuenta-club button, .opciones-cuenta-club a {
+  display: block; width: 100%; padding: .65rem .8rem; text-align: start; font: inherit;
+  color: var(--ink); background: transparent; border: 0; border-radius: 7px;
+}
+.opciones-cuenta-club :is(a,button):is(:hover,:focus-visible) { background: var(--paper); }
+.selector-rol-club { max-width: 38rem; margin: clamp(2rem, 8vh, 5rem) auto 0; }
+.selector-rol-club h1 { font-size: clamp(1.55rem, 6vw, 2.2rem); line-height: 1.18; }
+.selector-rol-club nav { display: grid; gap: .75rem; }
+.selector-rol-club a {
+  display: grid; gap: .15rem; padding: 1rem 1.2rem; background: var(--white);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+}
+.selector-rol-club a strong { font-size: 1.12rem; }
+.selector-rol-club a small { color: #4b6170; }
+.selector-rol-club a:is(:hover,:focus-visible) { border-color: var(--red); }

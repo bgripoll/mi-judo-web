@@ -25,20 +25,26 @@ async function pintarCitasAlumno(zona) {
   try {
     const datos = await leerCitasExamen();
     const todas = datos.citas.filter(c=>c.alumno===ficha);
-    const pendiente = todas.find(c=>c.origen==="alumno" && c.estado==="pendiente");
-    const citas = todas.filter(c=>!grado || c.grado===grado);
-    const vigente = citas.find(c=>["pendiente","citado"].includes(c.estado)) ?? citas[0];
+    const abiertas = todas.filter(c=>c.estado==="pendiente" || c.estado==="citado");
+    const pendiente = abiertas.find(c=>c.origen==="alumno" && c.estado==="pendiente");
+    const vigente = grado ? (abiertas.find(c=>c.grado===grado) ?? todas.find(c=>c.grado===grado)) : null;
+    const visibles = grado ? (vigente ? [vigente] : []) : abiertas;
+    zona.hidden = !grado && !visibles.length;
+    if(zona.hidden){
+      zona.replaceChildren();
+      return;
+    }
     const estudiado = datos.estudiados.includes(grado);
     zona.innerHTML = `<h2>${grado?"Examen de grado":"Mis exámenes"}</h2>
       ${grado?`<label><input type="checkbox" data-estudiado ${estudiado?"checked":""}> Cinturón estudiado</label>
       ${estudiado&&!pendiente&&vigente?.estado!=="citado"?'<p><button class="button button-dark" data-solicitar-examen>Solicitar examen</button></p>':""}`:""}
       ${grado&&pendiente&&pendiente.grado!==grado?`<p>Tienes una solicitud de ${escapeHTML(pendiente.grado)} pendiente. Puedes cancelarla en Inicio → Mis exámenes.</p>`:""}
-      ${(grado?(vigente?[vigente]:[]):citas).map(c=>`<article class="cita-examen">
+      ${visibles.map(c=>`<article class="cita-examen">
         <h3>${escapeHTML(tituloCitaExamen(c.grado))}</h3>
         <p>${c.fecha?`<strong>Fecha</strong> ${escapeHTML(fechaCitaExamen(c))}`:""}
           ${{pendiente:"Solicitud pendiente de revisión",citado:"",rechazado:"Solicitud rechazada",cancelado:"Solicitud cancelada",realizado:" · Realizado"}[c.estado]}</p>
         ${c.origen==="alumno"&&c.estado==="pendiente"?`<button type="button" class="button button-outline" data-cancelar-solicitud="${escapeHTML(c.id)}">Cancelar solicitud</button>`:""}
-        ${c.mensaje?`<p class="examen-nota"><strong>Mensaje del profesor</strong> ${escapeHTML(c.mensaje)}</p>`:""}</article>`).join("") || (grado?"":"<p>Todavía no tienes solicitudes ni citas.</p>")}
+        ${c.mensaje?`<p class="examen-nota"><strong>Mensaje del profesor</strong> ${escapeHTML(c.mensaje)}</p>`:""}</article>`).join("")}
       <p role="status"></p>`;
     const marcar = zona.querySelector("[data-estudiado]");
     const solicitar = zona.querySelector("[data-solicitar-examen]");
@@ -63,6 +69,7 @@ async function pintarCitasAlumno(zona) {
       }
     }));
   } catch(error) {
+    zona.hidden=false;
     zona.textContent=mensajeClub(error);
   }
 }

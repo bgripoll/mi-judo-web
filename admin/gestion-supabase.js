@@ -35,7 +35,8 @@ function mostrarDatosFichaClub(ficha,datos){
     <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
 }
 function panelMiFichaSupabase(){
-  const {cuenta,roles,ficha,fichaPropia,fichasFamiliares,vistaFamiliar}=window.miJudoSesionReal;
+  const {cuenta,roles,fichaPropia,fichasFamiliares,vistaFamiliar}=window.miJudoSesionReal;
+  const ficha=window.miJudoSesionReal.ficha??window.miJudoSesionReal.fichaPersonal;
   const selector=fichasFamiliares?.length?`<nav aria-label="Fichas vinculadas">
     ${fichaPropia?'<a class="text-button" href="alumno/index.html#mi-ficha">Mi propia ficha</a>':""}
     ${fichasFamiliares.map(f=>`<a class="text-button" href="familiar/index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}</a>`).join(" · ")}
@@ -49,7 +50,8 @@ function panelMiFichaSupabase(){
 }
 async function iniciarMiFichaSupabase(){
   const destino=document.getElementById("mi-ficha-supabase");
-  const {ficha,vistaFamiliar}=window.miJudoSesionReal;
+  const {fichaPersonal,vistaFamiliar}=window.miJudoSesionReal;
+  const ficha=window.miJudoSesionReal.ficha??fichaPersonal;
   if(!destino||!ficha)return;
   try {
     const datos=await datosFichaSupabase(ficha.id);
@@ -78,11 +80,8 @@ function textoPendientesClub(total, singular, plural){
   return total+" "+(total===1?singular:plural);
 }
 function mostrarAvisoPendientesClub(){
-  const boton=document.querySelector("[data-modo-admin]");
   const aviso=document.querySelector("[data-aviso-solicitudes-club]");
   const total=solicitudesPendientesClub;
-  if(boton&&puedeAdministrarSupabase())boton.textContent=total
-    ?"Gestión del club · "+textoPendientesClub(total,"pendiente","pendientes"):"Gestión del club";
   if(aviso){
     aviso.hidden=!total;
     aviso.textContent=total?"Revisar "+textoPendientesClub(total,"solicitud pendiente","solicitudes pendientes"):"";
@@ -102,8 +101,7 @@ async function actualizarPendientesClub(){
 }
 function panelGestionSupabase(){
   const admin=puedeAdministrarSupabase();
-  return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p>
-    <a class="button button-outline" href="index.html">Cambiar de espacio</a></div>
+  return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p></div>
     ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
     <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
@@ -153,22 +151,65 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   const alumnos=resultadoClub(await (admin?consulta.order("apellidos"):clienteClub.rpc("mi_judo_alumnos_examen")));
   const profesores=admin?await listarProfesoresSupabase():[];
   destino.innerHTML=`<section class="catalog-card" data-lista-alumnos data-borradores-docente="false"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
-    ${admin?"":'<label>Buscar alumno<input class="catalog-input" type="search" data-buscar-alumno></label>'}
+    ${admin?"":`<div class="filtros-lista-docente">
+      <label>Buscar alumno<input class="catalog-input" type="search" data-buscar-alumno></label>
+      <label>Orden<select class="catalog-input" data-orden-alumnos>
+        <option value="nombre">Nombre (A–Z)</option><option value="nombre-desc">Nombre (Z–A)</option>
+        <option value="grado">Cinturón (menor a mayor)</option><option value="grado-desc">Cinturón (mayor a menor)</option>
+      </select></label>
+    </div>`}
     ${admin?'<button type="button" class="button button-dark" data-alumno-nuevo>Nueva ficha</button>':""}
-    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Sin grado registrado")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}</section><div data-detalle-real></div>`;
+    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Sin grado registrado")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}${admin||!alumnos.length?"":'<p data-sin-resultados-alumnos hidden>No hay alumnos que coincidan con la búsqueda.</p>'}</section><div data-detalle-real></div>`;
   const detalle=destino.querySelector("[data-detalle-real]");
   const lista=destino.querySelector("[data-lista-alumnos]");
   const buscar=lista.querySelector("[data-buscar-alumno]");
+  const ordenar=lista.querySelector("[data-orden-alumnos]");
   const normalizar=texto=>texto.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu,"");
-  const visibles=()=>alumnos.filter(a=>!buscar||normalizar(a.nombre+" "+a.apellidos).includes(normalizar(buscar.value.trim())));
-  buscar?.addEventListener("input",()=>{
-    const ids=new Set(visibles().map(a=>a.id));
-    lista.querySelectorAll("[data-ficha-real]").forEach(b=>b.closest("li").hidden=!ids.has(alumnos[b.dataset.fichaReal].id));
-  });
+  const claveGrado=grado=>normalizar(grado??"").replace(/[^a-z0-9]/g,"");
+  const niveles=admin?[]:gradosDocencia.map(claveGrado);
+  const compararNombre=new Intl.Collator("es",{sensitivity:"base"}).compare;
+  const filas=[...lista.querySelectorAll("[data-ficha-real]")].map(boton=>boton.closest("li"));
+  const indices=new Map(alumnos.map((a,i)=>[a.id,i]));
+  const visibles=()=>{
+    const texto=normalizar(buscar?.value.trim()??"");
+    const encontrados=alumnos.filter(a=>normalizar(a.nombre+" "+a.apellidos).includes(texto));
+    if(!ordenar)return encontrados;
+    return encontrados.sort((a,b)=>{
+      const nombre=compararNombre(a.nombre,b.nombre)||compararNombre(a.apellidos,b.apellidos);
+      if(ordenar.value==="nombre-desc")return -nombre;
+      if(ordenar.value==="nombre")return nombre;
+      const nivelA=niveles.indexOf(claveGrado(a.grado_actual));
+      const nivelB=niveles.indexOf(claveGrado(b.grado_actual));
+      if(nivelA===-1||nivelB===-1)return nivelA===nivelB?nombre:nivelB===-1?-1:1;
+      return (ordenar.value==="grado-desc"?nivelB-nivelA:nivelA-nivelB)||nombre;
+    });
+  };
+  const actualizarLista=()=>{
+    const resultados=visibles();
+    const ids=new Set(resultados.map(a=>a.id));
+    filas.forEach((fila,i)=>fila.hidden=!ids.has(alumnos[i].id));
+    const listado=lista.querySelector("ul");
+    resultados.forEach(a=>listado.append(filas[indices.get(a.id)]));
+    const vacio=lista.querySelector("[data-sin-resultados-alumnos]");
+    if(vacio)vacio.hidden=!!resultados.length;
+  };
+  buscar?.addEventListener("input",actualizarLista);
+  ordenar?.addEventListener("change",actualizarLista);
+  if(!admin)actualizarLista();
   let apertura=0;
   const borradores=new Map();
   let fichaAbierta=null;
   let posicionLista=0;
+  const alumnoAdyacente=desplazamiento=>{
+    const navegables=visibles();
+    const posicion=navegables.findIndex(a=>a.id===fichaAbierta?.id);
+    return posicion<0?null:navegables[posicion+desplazamiento];
+  };
+  const actualizarNavegacion=()=>{
+    detalle.querySelectorAll("[data-adj]").forEach(b=>{
+      b.disabled=!alumnoAdyacente(b.dataset.adj==="prev"?-1:1);
+    });
+  };
   const guardarVista=()=>{
     const editor=detalle.querySelector("[data-editor-examen]");
     if(editor?.getAttribute("aria-busy")==="true")return false;
@@ -188,6 +229,7 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
       detalle.replaceChildren(...borradores.get(ficha.id));
       borradores.delete(ficha.id);
       lista.dataset.borradoresDocente=String(borradores.size>0);
+      actualizarNavegacion();
       detalle.querySelector('[data-vista-ficha="resumen"]').click();
       detalle.querySelector(".cabecera-ficha-docente h2").focus();
       return;
@@ -198,16 +240,17 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
     try {
       const datos=ficha?await datosFichaSupabase(ficha.id):null;
       if(turno!==apertura)return;
-      const navegables=visibles();
-      const posicion=navegables.findIndex(a=>a.id===ficha?.id);
       detalle.innerHTML=`${admin?"":`<header class="catalog-card cabecera-ficha-docente">
-        <div class="ficha-controls"><button type="button" class="button button-outline" data-volver-alumnos>Volver a alumnos</button>
-          <button type="button" class="button button-outline" data-adj="prev" ${posicion<=0?"disabled":""}>Anterior</button>
-          <button type="button" class="button button-outline" data-adj="next" ${posicion<0||posicion>=navegables.length-1?"disabled":""}>Siguiente</button></div>
-        <h2 tabindex="-1">${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h2><p data-grado-cabecera></p>
+        <div class="navegacion-ficha-docente">
+          <button type="button" class="text-button" data-volver-alumnos>← Mis alumnos</button>
+          <div class="ficha-controls"><button type="button" class="button button-outline" data-adj="prev">Anterior</button>
+            <button type="button" class="button button-outline" data-adj="next">Siguiente</button></div>
+        </div>
+        <h2 tabindex="-1">${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h2>
+        <p class="grado-ficha-docente">Cinturón actual <strong data-grado-cabecera></strong></p>
         <nav class="ficha-controls" aria-label="Ficha del alumno">${[["resumen","Resumen"],["examenes","Exámenes"],["datos","Datos"]].map(([id,titulo])=>
           `<button type="button" class="button button-outline" data-vista-ficha="${id}" aria-controls="ficha-docente-${id}">${titulo}</button>`).join("")}</nav>
-        </header><section class="catalog-card" id="ficha-docente-resumen"><h3>Seguimiento</h3><p data-estado-ficha></p>
+        </header><section class="catalog-card" id="ficha-docente-resumen"><h3>Situación del examen</h3><p data-estado-ficha></p>
         <button class="button button-dark" type="button" data-ir-examen>Ver exámenes y citas</button></section>`}
         <section class="catalog-card" id="ficha-docente-datos"><h2>${admin?(ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"):"Datos del alumno"}</h2>
         ${datos?mostrarDatosFichaClub(ficha,datos):""}${admin?formularioFichaSupabase(ficha,profesores):formularioProgramaSupabase(ficha)}
@@ -232,8 +275,10 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
           const proponer=detalle.querySelector("[data-proponer-cita]");
           accion.textContent=dudas?"Revisar valoraciones pendientes":form?"Continuar examen":
             pendiente?"Revisar solicitud":citaAgendada?"Ver cita":proponer?"Proponer para examen":"Ver exámenes";
-          estado.textContent=form?"Hay un examen en curso.":pendiente?"Hay una solicitud pendiente de revisión.":
-            citaAgendada?citaAgendada.querySelector("h4").textContent:"";
+          estado.textContent=dudas?"Hay valoraciones dudosas por resolver.":form?"Hay un examen en curso.":
+            pendiente?`${pendiente.querySelector("summary").textContent} · Pendiente de revisión`:
+            citaAgendada?`${citaAgendada.querySelector("h4").textContent} · ${citaAgendada.querySelector("p").textContent}`:
+            "Sin solicitudes pendientes ni citas confirmadas.";
           return pendiente??citaAgendada??proponer;
         };
         detalle.querySelectorAll("[data-vista-ficha]").forEach(b=>b.addEventListener("click",()=>{
@@ -268,13 +313,15 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
           fichaAbierta=null;
           detalle.replaceChildren();
           lista.hidden=false;
-          const boton=lista.querySelector(`[data-ficha-real="${alumnos.indexOf(ficha)}"]`);
-          (boton??buscar).focus({preventScroll:true});
+          const boton=filas[indices.get(ficha.id)]?.querySelector("button");
+          (boton&&!boton.closest("li").hidden?boton:buscar).focus({preventScroll:true});
           window.scrollTo(0,posicionLista);
         });
         detalle.querySelectorAll("[data-adj]").forEach(b=>b.addEventListener("click",()=>{
-          abrir(navegables[posicion+(b.dataset.adj==="prev"?-1:1)]);
+          const siguiente=alumnoAdyacente(b.dataset.adj==="prev"?-1:1);
+          if(siguiente)abrir(siguiente);
         }));
+        actualizarNavegacion();
         detalle.querySelector(".cabecera-ficha-docente h2").focus();
         const examen=detalle.querySelector("[data-editor-examen]").closest("section");
         const gradoFicha=examen.querySelector("[data-grado-actual]");
@@ -293,6 +340,8 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
           const indice=alumnos.findIndex(a=>a.id===ficha.id);
           alumnos[indice].grado_actual=grado;
           destino.querySelector(`[data-grado-lista="${indice}"]`).textContent=gradoFicha.textContent;
+          actualizarLista();
+          if(fichaAbierta?.id===ficha.id)actualizarNavegacion();
         });
         if(turno!==apertura)return;
         if(cita){

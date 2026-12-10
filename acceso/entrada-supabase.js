@@ -7,11 +7,67 @@ const scriptsAdministracion=["admin/panel.js","admin/gestion.js"];
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.8.1";
+    script.src=ruta+"?v=2.9.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
   });
+}
+function confirmarSalidaFichaClub(){
+  if(document.querySelector("[data-editor-examen][aria-busy=true]"))return false;
+  const borrador=document.querySelector('[data-editor-examen] form, [data-borradores-docente="true"]');
+  return !borrador||window.confirm("Hay exámenes en curso. ¿Quieres salir y descartar los borradores?");
+}
+function conectarMenuCuentaClub(dentro,permitidos){
+  const menu=document.querySelector("[data-menu-cuenta]");
+  const abrir=menu.querySelector("summary");
+  const perfil=menu.querySelector("[data-mi-perfil]");
+  const cambiar=menu.querySelector("[data-cambiar-rol]");
+  const salir=menu.querySelector("[data-salir-club]");
+  const aviso=document.getElementById("aviso-sesion-club");
+  menu.hidden=false;
+  perfil.hidden=!dentro;
+  cambiar.hidden=!dentro||permitidos.length<2;
+  document.addEventListener("click",evento=>{
+    if(menu.open&&!menu.contains(evento.target))menu.open=false;
+  });
+  menu.addEventListener("keydown",evento=>{
+    if(evento.key==="Escape"&&menu.open){
+      evento.preventDefault();
+      menu.open=false;
+      abrir.focus();
+    }
+  });
+  perfil.addEventListener("click",evento=>{
+    if(!confirmarSalidaFichaClub()){
+      evento.stopPropagation();
+      return;
+    }
+    menu.open=false;
+    abrir.focus();
+  });
+  async function salirDelEspacio(cerrarSesion){
+    if(!confirmarSalidaFichaClub())return;
+    await sincronizarProgresoClub();
+    if(sincronizacionClub?.pendiente){
+      aviso.textContent="Hay cambios de progreso pendientes. Sincronízalos antes de salir.";
+      return;
+    }
+    if(cerrarSesion){
+      const {error}=await clienteClub.auth.signOut({scope:"local"});
+      if(error){
+        aviso.textContent="No se ha podido cerrar la sesión. Inténtalo de nuevo.";
+        return;
+      }
+    }
+    if(cerrarSesion)location.replace(new URL("acceso/index.html",document.baseURI));
+    else location.assign(new URL("index.html",document.baseURI));
+  }
+  cambiar.addEventListener("click",evento=>{
+    evento.preventDefault();
+    salirDelEspacio(false);
+  });
+  salir.addEventListener("click",()=>salirDelEspacio(true));
 }
 async function abrirMiJudo(){
   try {
@@ -20,33 +76,18 @@ async function abrirMiJudo(){
       location.replace(new URL("acceso/index.html",document.baseURI));
       return;
     }
-    if(!comprobarEspacioClub(perfil))return;
-    mostrarEspaciosClub(perfil);
+    const permitidos=espaciosAutorizadosClub(perfil);
+    const dentro=comprobarEspacioClub(permitidos);
+    if(dentro||espacioClub==="entrada")conectarMenuCuentaClub(dentro,permitidos);
+    window.addEventListener("pageshow",evento=>{if(evento.persisted)location.reload();});
+    if(!dentro)return;
     if(espacioClub==="familiar")await prepararVistaFamiliar(perfil,true);
-    if(espacioClub==="profesor"||espacioClub==="admin")perfil.ficha=null;
+    if(espacioClub==="profesor"||espacioClub==="admin"){
+      perfil.fichaPersonal=perfil.ficha;
+      perfil.ficha=null;
+    }
     if(espacioClub==="familiar"&&!perfil.vistaFamiliar)perfil.ficha=null;
     window.miJudoSesionReal=perfil;
-    document.querySelector("[data-entrar-club]").hidden=true;
-    window.addEventListener("pageshow",evento=>{if(evento.persisted)location.reload();});
-    const salir=document.querySelector("[data-salir-club]");
-    salir.hidden=false;
-    salir.addEventListener("click",async()=>{
-      await sincronizarProgresoClub();
-      if(sincronizacionClub?.pendiente){
-        document.getElementById("aviso-sesion-club").textContent="Hay cambios pendientes. Sincronízalos antes de cerrar sesión.";
-        return;
-      }
-      const {error}=await clienteClub.auth.signOut({scope:"local"});
-      if(error){
-        document.getElementById("aviso-sesion-club").textContent="No se ha podido cerrar la sesión. Inténtalo de nuevo.";
-        return;
-      }
-      location.replace(new URL("acceso/index.html",document.baseURI));
-    });
-    if(espacioClub==="familiar"&&!perfil.ficha){
-      zonaEntradaClub.textContent="El club todavía no ha vinculado ninguna ficha a tu cuenta familiar.";
-      return;
-    }
     await Promise.all([
       cargarContenidosCompartidos(),
       espacioClub==="alumno"?iniciarSincronizacionClub(perfil.cuenta.usuario):Promise.resolve()

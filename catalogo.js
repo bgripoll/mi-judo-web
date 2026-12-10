@@ -4219,9 +4219,9 @@ function panelPerfil(perfil,profesores){
 }
 function mostrar(pagina,grado=null,bloque=null,lectura=null){
   if(typeof espacioClub!=="undefined"){
-    if(espacioClub==="profesor")pagina="administracion";
+    if(espacioClub==="profesor"&&pagina!=="perfil")pagina="administracion";
     else if(espacioClub==="familiar")pagina="perfil";
-    else if(espacioClub==="admin"&&!["administracion","tecnicas","conceptos"].includes(pagina))pagina="administracion";
+    else if(espacioClub==="admin"&&!["administracion","tecnicas","conceptos","perfil"].includes(pagina))pagina="administracion";
   }
   if((window.miJudoSesionReal?!puedeEnsenarSupabase():(accesoEstudio||!puedeGestionarClub()))&&pagina==="administracion")pagina="inicio";
   if(grado!==null&&!gradoVisible(grado))grado=null;
@@ -4238,7 +4238,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     ultimo={grado,bloque:bloque||"tecnicas"};
     try { almacenEstudio.setItem("mi-judo-ultimo-grado",JSON.stringify(ultimo)); } catch {}
   }
-  document.querySelectorAll("#navegacion button,button[data-seccion=perfil],button[data-modo-admin]").forEach(button=>{
+  document.querySelectorAll("#navegacion button,button[data-seccion=perfil]").forEach(button=>{
     if(button.dataset.seccion===pagina)button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
@@ -4688,17 +4688,6 @@ try {
   const guardado = JSON.parse(almacenEstudio.getItem("mi-judo-ultimo-grado"));
   if(guardado && gradoVisible(guardado.grado) && tienePrograma(grados[guardado.grado]) && bloquesGrado(guardado.grado)[guardado.bloque]?.length) ultimo=guardado;
 } catch {}
-if(!window.miJudoSesionReal){
-document.querySelector("[data-modo-profesor]").hidden=Boolean(accesoEstudio)||!puedeAbrirDocencia();
-document.querySelector("[data-modo-admin]").hidden=Boolean(accesoEstudio)||!puedeGestionarClub();
-document.querySelector("[data-entrar-club]").hidden=Boolean(sesionClub());
-const salidaClub=document.querySelector("[data-salir-club]");
-salidaClub.hidden=!sesionClub();
-salidaClub.addEventListener("click",()=>{
-  cerrarSesionClub();
-  location.replace("index.html");
-});
-}
 consolidarFichas(state);
 mostrar(typeof espacioClub!=="undefined"&&["admin","profesor"].includes(espacioClub)?"administracion":
   window.miJudoSesionReal&&location.hash==="#mi-ficha"?"perfil":"inicio");
