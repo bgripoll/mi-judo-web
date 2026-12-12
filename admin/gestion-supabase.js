@@ -22,7 +22,7 @@ async function datosFichaSupabase(id){
 function listadoGradosFichaClub(grados){
   return grados.length?`<ul>${grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Cinturón actual <strong>Blanco</strong>. Sin grados aprobados registrados.</p>";
 }
-function mostrarDatosFichaClub(ficha,datos){
+function mostrarDatosFichaClub(ficha,datos,soloPersonales=false){
   const campos=[["Nombre",ficha.nombre],["Apellidos",ficha.apellidos],["Fecha de nacimiento",ficha.nacimiento],
     ["Teléfono",datos.contacto?.telefono],["Correo de contacto",datos.contacto?.correo],["Programa",alcancesEstudio[ficha.alcance]],["Profesor asignado",datos.detalles?.profesor||"Sin asignar"]];
   const documento=datos.detalles?.documento;
@@ -30,6 +30,7 @@ function mostrarDatosFichaClub(ficha,datos){
   if(documento)campos.push(["Tipo de documento",documento.tipo],["Número de documento",documento.numero]);
   if(responsable)campos.push(["Persona responsable",responsable.nombre],["Relación",responsable.relacion],
     ["Teléfono de la persona responsable",responsable.telefono],["Correo de la persona responsable",responsable.correo]);
+  if(soloPersonales)return listaDatosPerfil(campos);
   return `${listaDatosPerfil(campos)}
     <h3>Grados aprobados</h3><div data-grados-ficha>${listadoGradosFichaClub(datos.grados)}</div>
     <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
@@ -111,6 +112,7 @@ function panelGestionSupabase(){
       <button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>
       <button class="text-button" type="button" data-gestion-real="invitaciones">Invitaciones</button>
     </div><div><h2>Club</h2>
+      <button class="text-button" type="button" data-gestion-real="avisos">Avisos del club</button>
       <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
       <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
     </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
@@ -131,6 +133,7 @@ async function iniciarGestionSupabase(){
     destino.textContent="Cargando…";
     try {
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(destino);
+      else if(apartado==="avisos"&&admin)await gestionarAvisos(destino);
       else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(destino);
       else if(apartado==="historial"&&admin)await pintarHistorialSupabase(destino);
       else if(apartado==="familias"&&admin)await pintarVinculosSupabase(destino);
@@ -257,18 +260,18 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
         </div>
         <h2 tabindex="-1">${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h2>
         <p class="grado-ficha-docente">Cinturón actual <strong data-grado-cabecera></strong></p>
-        <nav class="ficha-controls" aria-label="Ficha del alumno">${[["resumen","Resumen"],["examenes","Exámenes"],["datos","Datos"]].map(([id,titulo])=>
+        <nav class="ficha-controls" aria-label="Ficha del alumno">${[["resumen","Resumen"],["examenes","Exámenes"],["tareas","Tareas"],["datos","Datos"]].map(([id,titulo])=>
           `<button type="button" class="button button-outline" data-vista-ficha="${id}" aria-controls="ficha-docente-${id}">${titulo}</button>`).join("")}</nav>
         </header><section class="catalog-card" id="ficha-docente-resumen"><h3>Situación del examen</h3><p data-estado-ficha></p>
         <button class="button button-dark" type="button" data-ir-examen>Ver exámenes y citas</button></section>`}
         <section class="catalog-card" id="ficha-docente-datos"><h2>${admin?(ficha?escapeHTML(ficha.nombre+" "+ficha.apellidos):"Nueva ficha"):"Datos del alumno"}</h2>
         ${datos?mostrarDatosFichaClub(ficha,datos):""}${admin?formularioFichaSupabase(ficha,profesores):formularioProgramaSupabase(ficha)}
         ${ficha?formularioHistorialSupabase(admin):""}<p role="status"></p></section>
-        ${admin?"":`<div id="ficha-docente-examenes">${seccionExamenDocente()}</div>`}`;
+        ${admin?"":`<div id="ficha-docente-tareas"></div><div id="ficha-docente-examenes">${seccionExamenDocente()}</div>`}`;
       conectarFichaSupabase(detalle,ficha,datos,guardada=>ficha?abrir(guardada||ficha,null,true):pintarAlumnosSupabase(destino,admin));
       if(!admin){
         const ir=apartado=>{
-          ["resumen","examenes","datos"].forEach(id=>{
+          ["resumen","examenes","tareas","datos"].forEach(id=>{
             detalle.querySelector("#ficha-docente-"+id).hidden=id!==apartado;
             detalle.querySelector(`[data-vista-ficha="${id}"]`).setAttribute("aria-current",id===apartado?"true":"false");
           });
@@ -293,6 +296,8 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
         detalle.querySelectorAll("[data-vista-ficha]").forEach(b=>b.addEventListener("click",()=>{
           resumenExamen();
           ir(b.dataset.vistaFicha);
+          const zona=detalle.querySelector("#ficha-docente-tareas");
+          if(b.dataset.vistaFicha==="tareas"&&!zona.firstChild)tareasClub.abrir(zona,ficha);
         }));
         detalle.querySelector("#ficha-docente-examenes").addEventListener("mi-judo-citas-actualizadas",resumenExamen);
         accion.addEventListener("click",()=>{

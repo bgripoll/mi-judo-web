@@ -259,7 +259,9 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
             ${Object.values(acta.notas_detalle).some(item=>Object.values(item.valoraciones??{}).some(v=>v.nota))
               ? (acta.notas_ejecucion?`<p class="examen-nota"><strong>Observaciones generales</strong> ${escapeHTML(acta.notas_ejecucion)}</p>`:"")
               : notasActaDocente(acta.notas_ejecucion,acta.notas_conocimiento)}
+            <section class="mx-comentario">Cargando mensaje…</section>
             ${mostrarValoracionesActaDocente(acta)}`;
+          comentarioExamenDocente(actaAbierta.querySelector(".mx-comentario"),acta.id);
         } catch(error){
           if(turno===lectura)actaAbierta.textContent=mensajeClub(error);
         }
@@ -480,4 +482,51 @@ function seccionExamenDocente() {
       <p data-aviso-examen role="status"></p>
     </dialog>
   </section>`;
+}
+
+async function comentarioExamenDocente(zona,id){
+  const api=async extras=>resultadoClub(await clienteClub.rpc("mi_judo_comentario_examen",{acta_id:id,...extras}));
+  let actual;
+  try{
+    actual=await api({});
+  }catch{
+    zona.textContent="No se pudo consultar el mensaje al alumno. Vuelve a abrir el acta.";
+    return;
+  }
+  function pintar(aviso=""){
+    const compartido=!!(actual.observaciones||actual.recomendaciones);
+    zona.innerHTML=`<h3>Mensaje al alumno</h3>
+      <small>El alumno ve el resultado y los textos que publiques aquí. Las notas del acta son privadas.</small>
+      <form class="club-form">
+        <label>Observaciones<textarea class="catalog-input" name="comentario" rows="3" maxlength="2000"></textarea></label>
+        <label>Recomendaciones de estudio<textarea class="catalog-input" name="estudio" rows="3" maxlength="2000"></textarea></label>
+        <button class="button button-dark" type="submit">${compartido?"Actualizar mensaje":"Publicar para el alumno"}</button>
+        ${compartido?'<button class="text-button" type="button" data-retirar-mensaje>Retirar mensaje</button>':""}
+        <p role="status">${aviso}</p>
+      </form>`;
+    const form=zona.querySelector("form");
+    const campos=form.elements;
+    campos.comentario.value=actual.observaciones;
+    campos.estudio.value=actual.recomendaciones;
+    const estado=form.querySelector("[role=status]");
+    async function guardar(accion){
+      if(zona.getAttribute("aria-busy")==="true")return;
+      const comentario=campos.comentario.value.trim(),estudio=campos.estudio.value.trim();
+      if(accion==="publicar"&&!comentario&&!estudio){estado.textContent="Escribe una observación o una recomendación.";return;}
+      if(!confirm(accion==="publicar"?"¿Compartir estos textos con el alumno?":"¿Retirar el mensaje del historial del alumno?"))return;
+      zona.setAttribute("aria-busy","true");
+      for(const c of campos)c.disabled=true;
+      try{
+        actual=await api({accion,version_anterior:actual.revision,comentario,estudio});
+        pintar(accion==="publicar"?"Mensaje publicado.":"Mensaje retirado.");
+      }catch(e){
+        estado.textContent=mensajeClub(e);
+        for(const c of campos)c.disabled=false;
+      }finally{zona.removeAttribute("aria-busy");}
+    }
+    form.onsubmit=e=>{e.preventDefault();guardar("publicar");};
+    const retirar=form.querySelector("[data-retirar-mensaje]");
+    if(retirar)retirar.onclick=()=>guardar("retirar");
+  }
+  pintar();
 }

@@ -2960,7 +2960,8 @@ let vista = {pagina:"inicio"};
 let registros = [];
 const navegacion = document.getElementById("navegacion");
 let ultimo = {grado:grados.findIndex((g,i)=>gradoVisible(i)&&tienePrograma(g)),bloque:"tecnicas"};
-const etiquetas = {inicio:"Inicio",grados:"Cinturones",tecnicas:"Técnicas",conceptos:"Kihon",favoritas:"Favoritas",repaso:"Repaso",filosofia:"Filosofía"};
+const esAlumnoClub=typeof espacioClub!=="undefined"&&espacioClub==="alumno";
+const etiquetas = esAlumnoClub?panelAlumno.menu:{inicio:"Inicio",grados:"Cinturones",tecnicas:"Técnicas",conceptos:"Kihon",favoritas:"Favoritas",repaso:"Repaso",filosofia:"Filosofía"};
 const iconos = {
   inicio:'<path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/>',
   grados:'<path d="M3 8h18v6H3zM9 8l6 6m-5 0-3 6m7-6 3 6"/>',
@@ -2970,6 +2971,7 @@ const iconos = {
   repaso:'<path d="M20 8a8 8 0 1 0 0 8m0-12v5h-5"/>',
   filosofia:'<path d="M3 19h18M5 19v-5h14v5M7 14V8h10v6M4 8h16l-8-4z"/>'
 };
+if(esAlumnoClub)Object.assign(iconos,panelAlumno.iconos);
 navegacion.innerHTML=Object.entries(etiquetas).map(([id,label])=>
   `<button data-seccion="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${iconos[id]}</svg>${label}</button>`
 ).join("");
@@ -3506,7 +3508,7 @@ async function importarCopia(campo){
     const nuevo={...state,mastered:[...aprendidos],favorites:[...new Set([...state.favorites,...copia.favorites.filter(id=>favoritas.has(id))])],notes:{...notas,...state.notes},oral:nuevoOral};
     const nuevosFallos=new Set(fallos);
     const nuevaPractica=new Set(practica);
-    const nuevoPlan={agenda:{...plan.agenda},clase:[...plan.clase]};
+    const nuevoPlan={...plan,agenda:{...plan.agenda},clase:[...plan.clase]};
     const nuevasNotas={...mejoresTests};
     if(Array.isArray(copia.fallos)){
       const validos=new Set(grados.flatMap((_,grado)=>preguntasTest({grado,bloque:"ambos"},false,true).map(p=>p.id)));
@@ -3663,6 +3665,9 @@ try {
     plan={
       agenda:Object.fromEntries(Object.entries(datos.agenda).filter(([,valor])=>
         valor&&Number.isInteger(valor.racha)&&valor.racha>=0&&Number.isFinite(valor.fecha))),
+      sesionTatami:esAlumnoClub?tatamiAlumno.validar(datos.sesionTatami):null,
+      resumenTatami:esAlumnoClub?tatamiAlumno.validar(datos.resumenTatami):null,
+      descartadas:Array.isArray(datos.descartadas)?datos.descartadas:[],
       clase:[...new Set(datos.clase.filter(id=>typeof id==="string"))]
     };
   }
@@ -3697,7 +3702,8 @@ function pintarListaClase(){
   const elegidas=tareas.filter(t=>plan.clase.includes(t.id));
   panel.innerHTML=elegidas.length?`<ul class="fichas-list">${elegidas.map(t=>{
     const i=registros.push({item:t.item,grado:t.grado})-1;
-    const nota=state.notes[clave(t.item,t.grado)];
+    const id=clave(t.item,t.grado);
+    const nota=state.notes[idsFichaTecnica.get(id)||idsFichaKihon.get(id)||id];
     return `<li><div><button data-ficha="${i}">${escapeHTML(t.nombre)}</button>${nota?`<p>${escapeHTML(nota)}</p>`:""}</div><button data-quitar-clase="${escapeHTML(t.id)}">Quitar</button></li>`;
   }).join("")}</ul>`:"<p>Marca «Próxima clase» en las fichas que quieras llevar al tatami.</p>";
 }
@@ -3791,6 +3797,7 @@ document.addEventListener("change",event=>{
   const id=event.target.dataset.planClase;
   plan.clase=plan.clase.filter(x=>x!==id);
   if(event.target.checked)plan.clase.push(id);
+  document.querySelectorAll("[data-plan-clase]").forEach(c=>{if(c.dataset.planClase===id)c.checked=event.target.checked;});
   guardarPlan();
   if(!dialogo.open)pintarListaClase();
 });
@@ -4010,8 +4017,8 @@ function fichaDan(indice){
     <div class="tai-contenido"><h3>Significado en el temario</h3><p>${escapeHTML(traduccion)}</p>
     ${soloExplicacion?"<p><strong>Solo explicación.</strong> El manual indica que esta entrada se estudia de forma teórica.</p>":""}
     ${restringida?"<p>El manual la señala como prohibida en competición.</p>":""}
-    <p><label><input type="checkbox" data-aprendida="${indice}" ${state.mastered.includes(clave)?"checked":""}> Estudiado</label></p>
-    <p>${controlPractica("kata:"+clave,"Lo he practicado en clase")} · ${casillaClase("kata:"+clave)}</p>
+    <p data-seguimiento><label><input type="checkbox" data-aprendida="${indice}" ${state.mastered.includes(clave)?"checked":""}> Estudiado</label></p>
+    <p data-seguimiento>${controlPractica("kata:"+clave,"Lo he practicado en clase")} · ${casillaClase("kata:"+clave)}</p>
     ${campoNotas(clave)}</div>`;
   conectarNota(clave);
   dialogo.scrollTop=0;
@@ -4132,7 +4139,8 @@ function panelGrado(grado,seleccion){
   const bloques=bloquesGrado(grado);
   const contenido=bloques[seleccion]||[];
   return `<button class="text-button" data-seccion="grados">← Todos los grados</button>
-    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"&&tienePrograma(g)?`<section class="catalog-card" data-citas-alumno="${escapeHTML(g.nombre)}"></section>`:""}
+    ${esAlumnoClub?panelAlumno.grado(grado):""}
+    ${esAlumnoClub&&tienePrograma(g)?`<section class="catalog-card" data-citas-alumno="${escapeHTML(g.nombre)}"></section>`:""}
     ${dan?`<details class="catalog-card dan-intro"><summary><strong>Sobre este grado</strong></summary>
       <h2>${escapeHTML(dan.jpTitle)}</h2><p>${escapeHTML(dan.intro)}</p><blockquote><em>${escapeHTML(dan.quote)}</em></blockquote></details>`:""}
     <div class="repaso-modos grado-bloques" role="group" aria-label="Bloques del programa">
@@ -4140,7 +4148,7 @@ function panelGrado(grado,seleccion){
       `<button class="button button-outline" data-bloque="${id}" aria-pressed="${seleccion===id}"><span>${nombresBloquesGrado[id]}</span>
         <small data-avance-bloque="${id}">${avanceBloqueGrado(items)}</small></button>`
     ).join("")}</div>
-    ${contenido.length?`<section class="catalog-card"><h2>${nombresBloquesGrado[seleccion]}</h2>
+    ${esAlumnoClub?estudioAlumno.programa(grado,seleccion):contenido.length?`<section class="catalog-card"><h2>${nombresBloquesGrado[seleccion]}</h2>
       ${seleccion==="kata"&&dan?`<p>${escapeHTML(dan.kata)}</p>`:""}
       ${seleccion==="tecnicas"?[...gruposDePrograma(contenido,"seccion")].map(([seccion,items])=>
         `<details class="seccion-grado"><summary><strong>${escapeHTML(seccion)}</strong> · ${items.length}</summary>${familiasDelBloque(items)}</details>`
@@ -4231,19 +4239,22 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     const disponibles=bloquesGrado(grado);
     if(!disponibles[bloque]?.length)bloque=["tecnicas","conceptos","kata"].find(id=>disponibles[id].length);
   }
+  if(esAlumnoClub)panelAlumno.navegar(pagina,grado,bloque,lectura);
   vista={pagina,grado,bloque};
   registros=[];
-  const titulo=pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):pagina==="administracion"&&window.miJudoSesionReal&&!puedeAdministrarSupabase()?"Inicio":secciones[pagina];
-  if(tienePrograma(g)){
+  const titulo=esAlumnoClub&&pagina==="perfil"&&perfilAlumno.apartados[bloque]?perfilAlumno.apartados[bloque][0]:pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):pagina==="administracion"&&window.miJudoSesionReal&&!puedeAdministrarSupabase()?"Inicio":secciones[pagina];
+  if(esAlumnoClub&&tienePrograma(g))panelAlumno.recordar(grado,bloque);
+  if(!esAlumnoClub&&tienePrograma(g)){
     ultimo={grado,bloque:bloque||"tecnicas"};
     try { almacenEstudio.setItem("mi-judo-ultimo-grado",JSON.stringify(ultimo)); } catch {}
   }
   document.querySelectorAll("#navegacion button,button[data-seccion=perfil]").forEach(button=>{
-    if(button.dataset.seccion===pagina)button.setAttribute("aria-current","page");
+    if(button.dataset.seccion===(esAlumnoClub?panelAlumno.seccion(pagina):pagina))button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
-  let contenido="";
-  if(pagina==="inicio"){
+  let contenido=esAlumnoClub?panelAlumno.contenido(pagina):"";
+  if(esAlumnoClub&&pagina==="inicio")contenido=panelAlumno.inicio();
+  else if(pagina==="inicio"){
     const actual=grados[ultimo.grado];
     const nombreActivo=actual.grupo==="dan"?"Cinturón negro · "+actual.nombre:"Cinturón "+actual.nombre.toLowerCase();
     const apartado=nombresBloquesGrado[ultimo.bloque];
@@ -4260,7 +4271,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
         const items=bloques[id];
         const cantidad=items.filter(fila=>state.mastered.includes(clave(fila.item,fila.grado))).length;
         return `<div><span>${etiqueta} <strong>${cantidad} / ${items.length}</strong></span>
-          <progress aria-label="Progreso de ${etiqueta}" value="${cantidad}" max="${items.length}"></progress></div>`;
+          <progress data-avance="${id}" aria-label="Progreso de ${etiqueta}" value="${cantidad}" max="${items.length}"></progress></div>`;
       }).join("")}</div>
       <div class="inicio-hoy">
         <div><h2>Qué repasar hoy</h2><p>${hoy===0?"Ya has completado el repaso de hoy.":hoy===1?"1 tarjeta disponible":hoy+" tarjetas disponibles"}</p></div>
@@ -4275,20 +4286,22 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
       <section class="catalog-card"><h2>Próxima clase</h2><div id="lista-clase"></div></section>
     </div>${window.miJudoSesionReal?"":panelCopia()}`;
   }
-  if(pagina==="grados"&&!g){
+  if(esAlumnoClub&&pagina==="grados"&&!g)contenido=estudioAlumno.tarjetas();
+  else if(pagina==="grados"&&!g){
     contenido=[["kyu","Kyus","Cinturones de color"],["dan","Danes","Cinturón negro"]].filter(([grupo])=>grupoVisible(grupo)).map(([grupo,nombre,subtitulo])=>
       `<section class="grupo-grados"><h2>${nombre}</h2><p>${subtitulo}</p>${menu(grados.flatMap((item,i)=>item.grupo===grupo?
-        [[item.nombre,`data-grado="${i}"`,item.grupo==="dan"?`${temarioDanes[i-programa.length].items.length} entradas de estudio`:tienePrograma(item)?`${item.tecnicas.length} técnicas · ${item.conceptos.length} conceptos de Kihon`:"Programa pendiente",item.color]]:[]))}</section>`
+        [[item.nombre,`data-grado="${i}"`,(esAlumnoClub&&i===ultimo.grado?"Mi objetivo · ":"")+(item.grupo==="dan"?`${temarioDanes[i-programa.length].items.length} entradas de estudio`:tienePrograma(item)?`${item.tecnicas.length} técnicas · ${item.conceptos.length} conceptos de Kihon`:"Programa pendiente"),item.color]]:[]))}</section>`
     ).join("");
   }
   if(g)contenido=panelGrado(grado,bloque);
-  if(["tecnicas","conceptos","favoritas"].includes(pagina)){
+  if(esAlumnoClub&&["tecnicas","conceptos"].includes(pagina))contenido=estudioAlumno.buscador(pagina);
+  else if(["tecnicas","conceptos","favoritas"].includes(pagina)){
     contenido+=(pagina==="favoritas"?"":`<input type="search" class="catalog-input" id="buscar" aria-label="Buscar en ${titulo}" placeholder="Buscar por nombre o palabra clave"><div class="catalog-filters"><label>Cinturón<select id="filtro-grado"><option value="">Todos</option>${opcionesCatalogo(null,pagina)}</select></label>${pagina==="tecnicas"?`<label>Categoría<select id="filtro-familia"><option value="">Todas</option>${familias.map(f=>`<option>${f}</option>`).join("")}</select></label>`:""}</div>`)+ '<div id="resultados"></div>';
   }
   sesionOral=null;
   prueba=null;
   sesionTest=null;
-  if(pagina==="perfil"&&window.miJudoSesionReal)contenido=panelMiFichaSupabase();
+  if(pagina==="perfil"&&window.miJudoSesionReal)contenido=esAlumnoClub?perfilAlumno.contenido(bloque):panelMiFichaSupabase();
   if(pagina==="perfil"&&!window.miJudoSesionReal){
     const perfil=accesoEstudio?{
       nombre:accesoEstudio.nombre,apellidos:"",contacto:{},documento:{},
@@ -4300,32 +4313,68 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   document.body.classList.toggle("en-gestion",pagina==="administracion");
   if(pagina==="administracion")contenido=window.miJudoSesionReal?panelGestionSupabase():panelAdministracion();
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
-  if(pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
+  if(!esAlumnoClub&&pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
   if(typeof edicionClubActiva!=="undefined"&&edicionClubActiva&&puedeEditarContenidoClub())contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
   if(accesoEstudio&&!window.miJudoSesionReal){
     contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
   }
+  if(esAlumnoClub&&panelAlumno.seccion(pagina)==="biblioteca"&&pagina!=="biblioteca"){
+    contenido='<button class="text-button al-volver" data-seccion="biblioteca">← Biblioteca</button>'+contenido;
+  }
   estudio.innerHTML=pagina==="inicio"?contenido:`<header class="study-head" ${g?`style="background:${g.color};color:${g.grupo==="dan"?"#fff":"#10202c"}"`:""}><h1>${titulo}</h1></header>${contenido}`;
+  if(esAlumnoClub&&["inicio","avisos"].includes(pagina))tablonAlumno.cargar();
+  if(esAlumnoClub&&pagina==="inicio")tareasClub.inicio();
+  if(esAlumnoClub&&pagina==="tareas")tareasClub.abrir(estudio.querySelector("[data-tareas-alumno]"));
   if(typeof pintarCitasAlumno==="function")pintarCitasAlumno(estudio.querySelector("[data-citas-alumno]"));
   if(pagina==="administracion"){
     if(window.miJudoSesionReal)iniciarGestionSupabase();
     else iniciarPanelAdministracion();
   }
-  if(pagina==="perfil"&&window.miJudoSesionReal)iniciarMiFichaSupabase();
+  if(pagina==="perfil"&&window.miJudoSesionReal){
+    if(esAlumnoClub)perfilAlumno.cargar(bloque);
+    else iniciarMiFichaSupabase();
+  }
+  if(esAlumnoClub&&pagina==="grados"){
+    if(g)estudioAlumno.filtrar();
+    else estudioAlumno.citas();
+  }
   if(pagina==="inicio")iniciarCitas();
-  if(document.getElementById("resultados"))renderResultados();
+  if(document.getElementById("resultados")){recuperarFiltros();renderResultados();}
   actualizarProgreso();
   pintarListaClase();
-  window.scrollTo(0,0);
+  window.scrollTo({top:0,behavior:"instant"});
 }
 function actualizarProgreso(){
+  if(vista.pagina==="inicio"){
+    const bloques=bloquesGrado(ultimo.grado);
+    const activos=Object.values(bloques).filter(filas=>filas.length);
+    estudio.querySelectorAll(".avance-inicio progress").forEach((barra,i)=>{
+      const filas=bloques[barra.dataset.avance]||activos[i];
+      barra.value=filas.filter(f=>state.mastered.includes(clave(f.item,f.grado))).length;
+      barra.parentElement.querySelector("strong").textContent=avanceBloqueGrado(filas);
+    });
+  }
   if(vista.pagina!=="grados" || !grados[vista.grado])return;
   const bloques=bloquesGrado(vista.grado);
   estudio.querySelectorAll("[data-avance-bloque]").forEach(etiqueta=>{
     etiqueta.textContent=avanceBloqueGrado(bloques[etiqueta.dataset.avanceBloque]);
   });
 }
+const filtrosGuardados=new Map();
+function recuperarFiltros(){
+  const filtros=filtrosGuardados.get(vista.pagina);
+  if(filtros)for(const [id,valor] of Object.entries(filtros)){
+    const campo=document.getElementById(id);
+    if(campo)campo.value=valor;
+  }
+}
 function renderResultados(){
+  if(esAlumnoClub&&vista.pagina==="favoritas")return fichasAlumno.favoritas();
+  if(esAlumnoClub&&estudio.querySelector(".al-busqueda"))return estudioAlumno.resultados();
+  if(document.getElementById("buscar")){
+    filtrosGuardados.set(vista.pagina,Object.fromEntries(
+      [...estudio.querySelectorAll("#buscar,#filtro-grado,#filtro-familia")].map(c=>[c.id,c.value])));
+  }
   const terms=normalizar(document.getElementById("buscar")?.value).split(" ").filter(Boolean);
   const filtroGrado=document.getElementById("filtro-grado")?.value||"";
   const familia=document.getElementById("filtro-familia")?.value||"";
@@ -4343,6 +4392,14 @@ function renderResultados(){
     const hay=normalizar([...nombres,fundamento?.traduccion,fundamento?.oral,item.id==="ukemis"?caidas.flat().join(" "):"",ficha?.traduccion,item.category?textoManualTecnica(item)?.[1]:"",ficha?.concepto,item.name,item.category,item.summary,item.roman,item.definition,...(item.items||[]).flatMap(p=>[p.title,p.text])].join(" "));
     return (!familia||item.category===familia) && (filtroGrado===""||Number(filtroGrado)===grado) && (terms.every(t=>hay.includes(t)) || (esKihon?claveFundamento(item.name):claveTecnica(item.name)).includes(terms.join("")));
   });
+  if(terms.length){
+    const consulta=terms.join("");
+    const orden=({item})=>{
+      const nombre=normalizar(esKihon?nombreKihon(item):nombreTecnica(item)).replaceAll(" ","");
+      return nombre===consulta?0:nombre.startsWith(consulta)?1:2;
+    };
+    rows.sort((a,b)=>orden(a)-orden(b));
+  }
   document.getElementById("resultados").innerHTML=rows.length?listado(rows,true):'<p class="empty-state">'+(vista.pagina==="favoritas"?"Todavía no tienes técnicas favoritas. Puedes guardarlas desde su ficha.":"No hay coincidencias.")+'</p>';
 }
 const taiOtoshi = {
@@ -4539,8 +4596,8 @@ function fichaDeTecnica({item,grado,indice,id,ficha,video,notaId}){
       <a class="text-button" href="${ficha.ijf||ficha.fuente}" target="_blank" rel="noopener">${ficha.ijf?"Ficha técnica de la IJF":"Índice técnico del Kodokan"}</a>
     </details>
     <section class="tai-media">${video}</section>
-    <section><h3>Grados que la piden</h3><ul>${tareas}</ul></section>
-    <section><h3>Mi seguimiento</h3><div class="ficha-controls">
+    <section data-seguimiento><h3>Grados que la piden</h3><ul>${tareas}</ul></section>
+    <section data-seguimiento><h3>Mi seguimiento</h3><div class="ficha-controls">
       ${item.dan?.[4]||item.dan?.[5]?"":controlPractica("tecnica:"+id,"Lo he practicado en clase")}
       ${item.dan?.[4]||item.dan?.[5]?"":casillaClase("tecnica:"+id)}
       <button class="button button-outline" data-estrella="${indice}" aria-pressed="${favorita}">${favorita?"★ Quitar de favoritas":"☆ Guardar en favoritas"}</button>
@@ -4549,6 +4606,11 @@ function fichaDeTecnica({item,grado,indice,id,ficha,video,notaId}){
   </div>`;
 }
 const introduccionUkemis="Aprende a recibir las caídas con control y a distinguir las cinco formas del programa.";
+function videoDeFicha(item,ficha,fundamento){
+  const videoEditado=cambiosFichaClub(item.category?"tecnicas":"conceptos",item.category?claveTecnica(item.name):claveFundamento(item.name)).video;
+  const videoElegido=videoEditado??(ficha?.video||fundamento?.video||item.video);
+  return /^[\w-]{11}$/.test(videoElegido||"")?videoElegido:"";
+}
 function abrirFicha(indice){
   const {item:entrada,grado}=registros[indice];
   const id=clave(entrada,grado);
@@ -4559,12 +4621,10 @@ function abrirFicha(indice){
   dialogo.style.setProperty("--belt",grados[grado].color);
   const ficha=fichaTecnica(item.category?filasVisibles(gradosTecnica(item))[0].item:item);
   const fundamento=item.category?null:fichaKihonRepaso(item);
-  const videoEditado=cambiosFichaClub(item.category?"tecnicas":"conceptos",item.category?claveTecnica(item.name):claveFundamento(item.name)).video;
-  const videoElegido=videoEditado??(ficha?.video||fundamento?.video||item.video);
-  const videoId=/^[\w-]{11}$/.test(videoElegido||"")?videoElegido:"";
+  const videoId=videoDeFicha(item,ficha,fundamento);
   const fuente=ficha?"Kodokan":(fundamento?.fuente || item.videoSource);
   const alojada=["http:","https:"].includes(location.protocol);
-  const reproductor=alojada&&videoId?`<iframe class="kihon-video" src="https://www.youtube-nocookie.com/embed/${videoId}" title="Vídeo de ${escapeHTML(item.name)}" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`:"";
+  const reproductor=alojada&&videoId?`<iframe class="kihon-video" ${esAlumnoClub?"data-video-src":"src"}="https://www.youtube-nocookie.com/embed/${videoId}" title="Vídeo de ${escapeHTML(item.name)}" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`:"";
   const video=videoId?`<h3>Vídeo${fuente?" · "+escapeHTML(fuente):""}</h3>${reproductor}${ficha&&!alojada?"<p>Abre Mi Judo desde un servidor web para usar el reproductor integrado.</p>":""}<a class="button button-dark" href="https://www.youtube.com/watch?v=${videoId}" target="_blank" rel="noopener">Ver en YouTube</a>`:
     item.id&&item.category?`<a class="text-button" href="${videoURL(item)}" target="_blank" rel="noopener">Buscar en el canal de la IJF</a>`:"";
   if(ficha){
@@ -4579,7 +4639,7 @@ function abrirFicha(indice){
     <div><h2 id="ficha-titulo">${escapeHTML(nombreKihon(item))}</h2><p>Kihon</p></div>
     ${typeof lapizFichaClub==="function"?lapizFichaClub(indice):""}
   </header>`;
-  const requisitos=`<section><h3>Grados que lo piden</h3><ul>${programas.map(fila=>{
+  const requisitos=`<section data-seguimiento><h3>Grados que lo piden</h3><ul>${programas.map(fila=>{
     const nombre=escapeHTML(grados[fila.grado].nombre);
     if(fila.item.id==="ukemis")return `<li>${nombre} · <span data-progreso-ukemi>${totalCaidas()} de 5 aprendidas</span></li>`;
     const posicion=fila.grado===grado?indice:registros.push(fila)-1;
@@ -4588,7 +4648,7 @@ function abrirFicha(indice){
   if(item.id==="ukemis"){
     dialogo.innerHTML=`${cabecera}<div class="tai-contenido">
       <section class="tai-intro"><h3>Para entenderlo sin líos</h3><p>${escapeHTML(cambiosFichaClub("conceptos",claveFundamento(item.name)).facil??introduccionUkemis)}</p></section>
-      ${contenidoUkemis()}<h3>Práctica en clase</h3>${tareasPracticas(grado).filter(t=>t.id.startsWith("ukemi:")).map(t=>"<p>"+controlPractica(t.id,t.nombre)+" · "+casillaClase(t.id)+"</p>").join("")}
+      ${contenidoUkemis()}<section data-seguimiento><h3>Práctica en clase</h3>${tareasPracticas(grado).filter(t=>t.id.startsWith("ukemi:")).map(t=>"<p>"+controlPractica(t.id,t.nombre)+" · "+casillaClase(t.id)+"</p>").join("")}</section>
       <section class="tai-media">${video}</section>${requisitos}${campoNotas(notaId)}</div>`;
   } else {
     dialogo.innerHTML=`${cabecera}<div class="tai-contenido">
@@ -4632,7 +4692,8 @@ document.addEventListener("click",event=>{
   if(d.ficha!==undefined){
     const i=Number(d.ficha);
     const item=registros[i].item;
-    if(item.dan?.[0].includes("-kt-"))fichaDan(i);
+    if(esAlumnoClub)fichasAlumno.abrir(button,i);
+    else if(item.dan?.[0].includes("-kt-"))fichaDan(i);
     else abrirFicha(i);
   }
   if(d.estrella!==undefined){
@@ -4643,11 +4704,12 @@ document.addEventListener("click",event=>{
     saveState();
     button.textContent=guardada?"★ Quitar de favoritas":"☆ Guardar en favoritas";
     button.setAttribute("aria-pressed",guardada);
+    if(esAlumnoClub)fichasAlumno.estrella(button);
   }
 });
 document.addEventListener("input",e=>{if(e.target.id==="buscar")renderResultados()});
 document.addEventListener("change",e=>{
-  if(e.target.matches("#filtro-grado,#filtro-familia"))renderResultados();
+  if(!esAlumnoClub&&e.target.matches("#filtro-grado,#filtro-familia"))renderResultados();
   if(e.target.matches("[data-caida]")){
     const id=claveCaida(e.target.dataset.caida);
     state.mastered=state.mastered.filter(x=>x!==id&&x!=="ukemis");
@@ -4675,7 +4737,7 @@ dialogo.addEventListener("close",()=>{
   dialogo.replaceChildren();
   dialogo.classList.remove("ficha-tai");
   if(vista.pagina==="favoritas")renderResultados();
-  if(vista.pagina==="inicio")pintarListaClase();
+  if(["inicio","tatami"].includes(vista.pagina))pintarListaClase();
 });
 document.addEventListener("keydown",event=>{
   if(event.key!=="/"||event.altKey||event.ctrlKey||event.metaKey||dialogo.open||
@@ -4684,10 +4746,15 @@ document.addEventListener("keydown",event=>{
   if(vista.pagina!=="tecnicas")mostrar("tecnicas");
   document.getElementById("buscar").focus();
 });
-try {
+if(!esAlumnoClub)try {
   const guardado = JSON.parse(almacenEstudio.getItem("mi-judo-ultimo-grado"));
   if(guardado && gradoVisible(guardado.grado) && tienePrograma(grados[guardado.grado]) && bloquesGrado(guardado.grado)[guardado.bloque]?.length) ultimo=guardado;
 } catch {}
 consolidarFichas(state);
+if(esAlumnoClub){
+  let objetivo;
+  try{objetivo=JSON.parse(almacenEstudio.getItem("mi-judo-ultimo-grado"));}catch{}
+  panelAlumno.iniciar(objetivo);
+}
 mostrar(typeof espacioClub!=="undefined"&&["admin","profesor"].includes(espacioClub)?"administracion":
   window.miJudoSesionReal&&location.hash==="#mi-ficha"?"perfil":"inicio");

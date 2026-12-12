@@ -110,6 +110,13 @@ async function sincronizarProgresoClub(){
         return;
       }
       estado.revision=data;
+      if(typeof tatamiAlumno!=="undefined"&&tatamiAlumno.sinConfirmar.size){
+        const confirmado=JSON.parse(copia)["mi-judo-plan-v1"];
+        if(confirmado){
+          for(const fila of JSON.parse(confirmado).archivoTatami||[])tatamiAlumno.sinConfirmar.delete(fila.sesion);
+          plan.archivoTatami=[...tatamiAlumno.sinConfirmar.values()];
+        }
+      }
       estado.pendiente=JSON.stringify(estado.datos)!==copia;
       guardarPendientesClub();
       if(estado.pendiente)programarGuardadoClub();

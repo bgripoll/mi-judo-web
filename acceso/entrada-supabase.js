@@ -2,12 +2,12 @@
 
 const zonaEntradaClub=document.getElementById("page-explorar");
 const scriptsComunes=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/contenidos.js","profesor/datos.js","admin/gestion-supabase.js"];
-const scriptsAdministracion=["admin/panel.js","admin/gestion.js"];
+const scriptsAdministracion=["admin/panel.js","admin/gestion.js","admin/avisos.js"];
 
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.11.0";
+    script.src=ruta+"?v=2.19.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -97,12 +97,19 @@ async function abrirMiJudo(){
     for(const ruta of scriptsComunes)await cargarScriptClub(ruta);
     if(espacioClub==="admin")for(const ruta of scriptsAdministracion)await cargarScriptClub(ruta);
     if(["alumno","profesor"].includes(espacioClub))await cargarScriptClub("acceso/citas-examen.js");
+    if(["alumno","profesor"].includes(espacioClub))await cargarScriptClub("acceso/tareas.js");
     if(espacioClub==="profesor") {
       await cargarScriptClub("profesor/citas.js");
       await cargarScriptClub("profesor/examenes.js");
       await cargarScriptClub("profesor/panel.js");
+      await cargarScriptClub("profesor/tareas.js");
+    }
+    if(espacioClub==="alumno"){
+      await cargarScriptClub("alumno/panel.js");
+      await Promise.all([panelAlumno.cargar(),cargarScriptClub("alumno/estudio.js"),cargarScriptClub("alumno/fichas.js"),cargarScriptClub("alumno/tatami.js"),cargarScriptClub("alumno/perfil.js"),cargarScriptClub("alumno/avisos.js"),cargarScriptClub("alumno/examenes.js")]);
     }
     await cargarScriptClub("catalogo.js");
+    if(espacioClub==="alumno")window.addEventListener("focus",()=>tareasClub.inicio());
     if(espacioClub==="alumno")window.addEventListener("focus",()=>{
       const zona=document.querySelector("[data-citas-alumno]");
       if(zona&&!zona.querySelector("button:disabled, input:disabled"))pintarCitasAlumno(zona);
