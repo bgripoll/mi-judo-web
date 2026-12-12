@@ -1,30 +1,7 @@
 "use strict";
 
-async function pintarBandejaExamen(destino, abrirAlumno) {
-  const [datos, respuesta] = await Promise.all([
-    leerCitasExamen(), clienteClub.rpc("mi_judo_alumnos_examen")
-  ]);
-  const alumnos = new Map(resultadoClub(respuesta).map(a=>[a.id,a]));
-  const pendientes = datos.citas.filter(c=>c.estado==="pendiente"&&alumnos.has(c.alumno));
-  destino.innerHTML=`<section class="catalog-card"><h2>Solicitudes de examen</h2>
-    ${pendientes.length?`<ul class="fichas-list">${pendientes.map((c,i)=>{
-      const a=alumnos.get(c.alumno);
-      return `<li><button type="button" data-solicitud-indice="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}
-        <small>${escapeHTML(c.grado)} · ${escapeHTML(new Date(c.creada).toLocaleDateString("es-ES",{timeZone:"Europe/Madrid"}))}</small></button></li>`;
-    }).join("")}</ul>`:"<p>No hay solicitudes pendientes.</p>"}</section>`;
-  destino.querySelectorAll("[data-solicitud-indice]").forEach(b=>b.addEventListener("click",()=>{
-    b.disabled=true;
-    abrirAlumno(pendientes[b.dataset.solicitudIndice]).catch(error=>{
-      const aviso=document.createElement("p");
-      aviso.setAttribute("role","status");
-      aviso.textContent=mensajeClub(error);
-      destino.append(aviso);
-      b.disabled=false;
-    });
-  }));
-}
-
 async function pintarCitasDocente(zona,ficha,grados,iniciar) {
+  const agenda=zona.closest("dialog").querySelector("[data-agenda]");
   const datos=await leerCitasExamen();
   const citas=datos.citas.filter(c=>c.alumno===ficha.id);
   const abiertas=citas.filter(c=>["pendiente","citado"].includes(c.estado));
@@ -32,26 +9,35 @@ async function pintarCitasDocente(zona,ficha,grados,iniciar) {
   const fecha=`<label>Fecha<input type="date" name="dia" min="${hoyCitasExamen()}" required></label>
     <label>Hora (opcional)<input type="time" name="horario"></label>`;
   const mensaje=(titulo,requerido=false)=>`<label>${titulo}<textarea class="catalog-input" name="nota" maxlength="1000" ${requerido?"required":""}></textarea></label>`;
-  zona.innerHTML=`<h3>Solicitudes y citas</h3>
-    ${abiertas.map(c=>c.estado==="pendiente"?`<details class="cita-examen" data-solicitud="${escapeHTML(c.id)}">
-      <summary>Solicitud · ${escapeHTML(c.grado)}</summary>
+  const pendientes=abiertas.filter(c=>c.estado==="pendiente");
+  const confirmadas=abiertas.filter(c=>c.estado==="citado").sort((a,b)=>
+    (a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||"")));
+  agenda.innerHTML=confirmadas.map(c=>`
+    <article class="cita-examen" data-grado-cita="${escapeHTML(c.grado)}" data-solicitud="${escapeHTML(c.id)}">
+      <h4>${escapeHTML(tituloCitaExamen(c.grado))}</h4>
+      <p>${escapeHTML(fechaCitaExamen(c))}</p>
+      ${c.mensaje?`<p class="examen-nota">${escapeHTML(c.mensaje)}</p>`:""}
+      ${c.fecha<=hoyCitasExamen()?'<button class="button button-dark" type="button" data-iniciar-cita>Iniciar examen citado</button>':
+        '<small>Disponible el día del examen</small>'}
+    </article>`).join("")||"<p>Sin citas confirmadas.</p>";
+  zona.innerHTML=`
+    ${pendientes.map(c=>`<div class="cita-examen" data-pendiente data-solicitud="${escapeHTML(c.id)}">
+      <h3>Solicitud · ${escapeHTML(c.grado)}</h3>
       <form class="club-form" data-operar-cita="aprobar">${fecha}${mensaje("Mensaje para el alumno (opcional)")}
         <button class="button button-dark">Aprobar y citar</button></form>
       <form class="club-form" data-operar-cita="rechazar">${mensaje("Motivo del rechazo",true)}
-        <button class="button button-outline">Rechazar solicitud</button></form></details>`:
-      `<article class="cita-examen" data-solicitud="${escapeHTML(c.id)}"><h4>${escapeHTML(tituloCitaExamen(c.grado))}</h4>
-        <p>${escapeHTML(fechaCitaExamen(c))}</p>${c.mensaje?`<p class="examen-nota">${escapeHTML(c.mensaje)}</p>`:""}
-        ${c.fecha<=hoyCitasExamen()?'<button class="button button-dark" type="button" data-iniciar-cita>Iniciar examen citado</button>':""}</article>`).join("")}
-    ${disponibles.length?`<details data-proponer-cita><summary>Proponer para examen</summary>
-      <form class="club-form" data-operar-cita="proponer"><label>Cinturón<select name="grado" required>
+        <button class="button button-outline">Rechazar solicitud</button></form></div>`).join("")}
+    ${disponibles.length?`<form class="club-form" data-proponer-cita data-operar-cita="proponer">
+        ${pendientes.length?"<h3>Proponer otro grado</h3>":""}
+        <label>Cinturón<select name="grado" required><option value="">Elige el grado</option>
         ${disponibles.map(g=>`<option>${escapeHTML(g)}</option>`).join("")}</select></label>
         ${fecha}${mensaje("Mensaje para el alumno (opcional)")}
-        <button class="button button-dark">Guardar cita</button></form></details>`:""}
+        <button class="button button-dark">Guardar cita</button></form>`:"<p>Todos los grados disponibles tienen una solicitud o cita.</p>"}
     <p role="status"></p>`;
   zona.dispatchEvent(new CustomEvent("mi-judo-citas-actualizadas",{bubbles:true}));
   const aviso=zona.querySelector("[role=status]");
   const porId=new Map(abiertas.map(c=>[c.id,c]));
-  zona.querySelectorAll("[data-iniciar-cita]").forEach(b=>b.addEventListener("click",()=>{
+  agenda.querySelectorAll("[data-iniciar-cita]").forEach(b=>b.addEventListener("click",()=>{
     iniciar(porId.get(b.closest("[data-solicitud]").dataset.solicitud));
   }));
   zona.querySelectorAll("[data-operar-cita]").forEach(form=>form.addEventListener("submit",async e=>{
@@ -61,17 +47,25 @@ async function pintarCitasDocente(zona,ficha,grados,iniciar) {
     const valores=new FormData(form);
     const controles=[...zona.querySelectorAll("button")];
     controles.forEach(b=>b.disabled=true);
+    zona.setAttribute("aria-busy","true");
     aviso.textContent="Guardando…";
     try {
       await gestionarCitaExamen(ficha.id,c?.grado??valores.get("grado"),accion,{
         solicitud:c?.id??null,dia:valores.get("dia")||null,
         horario:valores.get("horario")||null,nota:valores.get("nota")||""
       });
-      await pintarCitasDocente(zona,ficha,grados,iniciar);
+      try {
+        await pintarCitasDocente(zona,ficha,grados,iniciar);
+      } catch {
+        aviso.textContent="Cambio guardado. Vuelve a abrir la ficha para actualizar las citas.";
+        return;
+      }
       zona.querySelector("[role=status]").textContent=accion==="rechazar"?"Solicitud rechazada.":"Cita guardada.";
     } catch(error) {
       aviso.textContent=mensajeClub(error);
       controles.forEach(b=>b.disabled=false);
+    } finally {
+      zona.removeAttribute("aria-busy");
     }
   }));
 }

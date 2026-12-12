@@ -45,7 +45,7 @@ function panelMiFichaSupabase(){
     <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>${selector}
     ${vistaFamiliar?`<p>Ficha vinculada · ${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</p>`:""}
     ${puedeAdministrarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Gestión del club</button>':""}
-    ${!puedeAdministrarSupabase()&&puedeEnsenarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Abrir Mis alumnos</button>':""}
+    ${!puedeAdministrarSupabase()&&puedeEnsenarSupabase()?'<button type="button" class="button button-dark" data-seccion="administracion">Volver al inicio del profesor</button>':""}
     ${ficha?'<div id="mi-ficha-supabase"><p>Cargando ficha…</p></div>':"<p>Esta cuenta del club todavía no tiene una ficha de alumno vinculada.</p>"}</section>`;
 }
 async function iniciarMiFichaSupabase(){
@@ -101,11 +101,12 @@ async function actualizarPendientesClub(){
 }
 function panelGestionSupabase(){
   const admin=puedeAdministrarSupabase();
+  if(!admin)return '<div id="gestion-real-contenido" class="gestion-contenido panel-docente"></div>';
   return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p></div>
     ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
-    <button class="text-button" type="button" data-gestion-real="alumnos">${admin?"Alumnos":"Mis alumnos"}</button>
-    ${admin?`<div><h2>Accesos</h2>
+    <button class="text-button" type="button" data-gestion-real="alumnos">Alumnos</button>
+    <div><h2>Accesos</h2>
       <button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button>
       <button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>
       <button class="text-button" type="button" data-gestion-real="invitaciones">Invitaciones</button>
@@ -113,13 +114,14 @@ function panelGestionSupabase(){
       <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
       <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
     </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
-    <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>`:'<button class="text-button" type="button" data-gestion-real="examenes">Solicitudes de examen</button>'}
+    <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>
     </nav></details><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
 }
 async function iniciarGestionSupabase(){
   const destino=document.getElementById("gestion-real-contenido");
   if(!destino||!puedeEnsenarSupabase())return;
   const admin=puedeAdministrarSupabase();
+  if(!admin)return iniciarPanelDocente(destino);
   const cargar=async apartado=>{
     if(destino.querySelector("[data-editor-examen][aria-busy=true]"))return;
     if(destino.querySelector("[data-editor-examen] form") &&
@@ -135,7 +137,6 @@ async function iniciarGestionSupabase(){
       else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(destino);
       else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
       else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(destino);
-      else if(apartado==="examenes"&&!admin)await pintarBandejaExamen(destino,cita=>pintarAlumnosSupabase(destino,false,cita));
       else await pintarAlumnosSupabase(destino,admin);
     } catch(error){
       destino.textContent=mensajeClub(error);
@@ -150,7 +151,7 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   const consulta=clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance");
   const alumnos=resultadoClub(await (admin?consulta.order("apellidos"):clienteClub.rpc("mi_judo_alumnos_examen")));
   const profesores=admin?await listarProfesoresSupabase():[];
-  destino.innerHTML=`<section class="catalog-card" data-lista-alumnos data-borradores-docente="false"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
+  destino.innerHTML=`<section class="catalog-card" data-lista-alumnos data-borradores-docente="false"><h2>Alumnos</h2>
     ${admin?"":`<div class="filtros-lista-docente">
       <label>Buscar alumno<input class="catalog-input" type="search" data-buscar-alumno></label>
       <label>Cinturón<select class="catalog-input" data-filtrar-grado-alumnos>
@@ -272,19 +273,19 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
             detalle.querySelector(`[data-vista-ficha="${id}"]`).setAttribute("aria-current",id===apartado?"true":"false");
           });
         };
-        ir(cita?"examenes":"resumen");
+        ir(cita?.estado?"examenes":"resumen");
         const accion=detalle.querySelector("[data-ir-examen]");
         const estado=detalle.querySelector("[data-estado-ficha]");
         const resumenExamen=()=>{
           const form=detalle.querySelector("[data-editor-examen] form");
-          const dudas=form&&[...form.querySelectorAll('select[name^="nota-"]')].some(c=>!c.matches(":disabled")&&c.value==="?");
-          const pendiente=detalle.querySelector("details[data-solicitud]");
+          const dudas=form&&dudaExamenDocente(form);
+          const pendiente=detalle.querySelector("[data-pendiente][data-solicitud]");
           const citaAgendada=detalle.querySelector("article[data-solicitud]");
           const proponer=detalle.querySelector("[data-proponer-cita]");
           accion.textContent=dudas?"Revisar valoraciones pendientes":form?"Continuar examen":
             pendiente?"Revisar solicitud":citaAgendada?"Ver cita":proponer?"Proponer para examen":"Ver exámenes";
           estado.textContent=dudas?"Hay valoraciones dudosas por resolver.":form?"Hay un examen en curso.":
-            pendiente?`${pendiente.querySelector("summary").textContent} · Pendiente de revisión`:
+            pendiente?`${pendiente.querySelector("h3").textContent} · Pendiente de revisión`:
             citaAgendada?`${citaAgendada.querySelector("h4").textContent} · ${citaAgendada.querySelector("p").textContent}`:
             "Sin solicitudes pendientes ni citas confirmadas.";
           return pendiente??citaAgendada??proponer;
@@ -299,19 +300,12 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
           ir("examenes");
           const editor=detalle.querySelector("[data-editor-examen]");
           const form=editor.querySelector("form");
-          const campo=form?.elements.namedItem(editor.dataset.ultimoCampo);
-          if(form){
-            if(campo&&!campo.matches(":disabled")){
-              const grupo=campo.closest("details");
-              if(grupo)grupo.open=true;
-              campo.focus();
-            } else form.querySelector("textarea").focus();
-          } else if(entrada?.tagName==="DETAILS"){
-            entrada.open=true;
-            entrada.querySelector("summary").focus();
-          } else entrada?.scrollIntoView({block:"center"});
+          const vista=form||entrada?.matches("article")?"inicio":"propuesta";
+          detalle.querySelector(`[data-abrir-examen="${vista}"]`).click();
+          if(form)detalle.querySelector("[data-reanudar]").click();
         });
         detalle.querySelector("#ficha-docente-examenes").addEventListener("mi-judo-volver-ficha",()=>{
+          detalle.querySelector("dialog").close();
           detalle.querySelector('[data-vista-ficha="resumen"]').click();
           accion.focus();
         });
@@ -352,11 +346,19 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
           if(fichaAbierta?.id===ficha.id)actualizarNavegacion();
         });
         if(turno!==apertura)return;
-        if(cita){
+        if(cita?.estado==="acta"){
+          examen.querySelector('[data-abrir-examen="historial"]').click();
+          examen.querySelector(`[data-id-acta="${CSS.escape(cita.id)}"]`)?.click();
+        } else if(cita?.estado){
           const solicitud=examen.querySelector(`[data-solicitud="${CSS.escape(cita.id)}"]`);
-          if(solicitud?.tagName==="DETAILS"){
-            solicitud.open=true;
-            solicitud.querySelector("summary").focus();
+          if(cita.estado==="citado"&&solicitud?.hasAttribute("data-grado-cita")){
+            examen.querySelector('[data-abrir-examen="inicio"]').click();
+            if(cita.iniciar)solicitud.querySelector("[data-iniciar-cita]")?.click();
+          } else if(solicitud?.hasAttribute("data-pendiente")){
+            examen.querySelector('[data-abrir-examen="propuesta"]').click();
+            solicitud.querySelector("input").focus();
+          } else {
+            examen.querySelector("[data-error-examen]").textContent="La solicitud o cita ha cambiado. Revisa los datos actuales.";
           }
         }
       }

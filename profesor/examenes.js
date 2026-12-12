@@ -52,15 +52,36 @@ function programaExamenDocente(temario, objetivo) {
       nombre:[...item.nombres].join(" / ")}));
 }
 
+function observacionesDocente(nombre, titulo, limite){
+  return `<details class="observaciones-docente"><summary>${titulo}<small hidden> · Con notas</small></summary>
+    <textarea class="catalog-input" aria-label="${titulo}" name="${nombre}" maxlength="${limite}" rows="3"></textarea>
+  </details>`;
+}
+
 function controlesValoracionDocente(item) {
-  const opciones = '<option value="">Seleccionar</option>' + [...escalaDocente, ["?","Dudosa"]].map(([codigo, texto]) =>
-    `<option value="${codigo}">${codigo} · ${texto}</option>`).join("");
+  const opciones = [...escalaDocente, ["?","Dudosa"]].map(([codigo, texto]) =>
+    `<label class="nota-tactil" title="${texto}">
+      <input type="radio" name="nota-${item.indice}" value="${codigo}" aria-label="${texto}" required>
+      <span>${codigo}</span>
+    </label>`).join("");
   return `<li><label><input type="checkbox" name="pregunta-${item.indice}" data-pregunta-examen="${item.indice}" value="1">
     ${escapeHTML(item.nombre)}${item.soloExplicacion ? " (solo explicación)" : ""}</label>
-    <fieldset data-valorar-examen="${item.indice}" hidden disabled>
-      <select aria-label="Valoración de ${escapeHTML(item.nombre)}" name="nota-${item.indice}" required>${opciones}</select>
-      <label>Observaciones<textarea class="catalog-input" name="observaciones-${item.indice}" maxlength="1000"></textarea></label>
+    <fieldset data-valorar-examen="${item.indice}" aria-label="Valoración de ${escapeHTML(item.nombre)}" hidden disabled>
+      <div class="escala-tactil">${opciones}</div>
+      ${observacionesDocente("observaciones-"+item.indice,"Observaciones",1000)}
     </fieldset></li>`;
+}
+
+function dudaExamenDocente(form){
+  return form.querySelector('input[type="radio"][value="?"]:checked:not(:disabled)');
+}
+
+function enfocarCampoExamen(campo){
+  if(!campo || campo.matches(":disabled"))return;
+  for(let padre=campo.parentElement; padre; padre=padre.parentElement){
+    if(padre.tagName==="DETAILS")padre.open=true;
+  }
+  campo.focus();
 }
 
 function valoracionesExamenDocente(form, programa) {
@@ -145,6 +166,57 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
   const aviso = zona.querySelector("[data-aviso-examen]");
 
   const citas = zona.querySelector("[data-citas-profesor]");
+  const ventana=zona.querySelector("dialog");
+  const titulo=ventana.querySelector("h2");
+  const atras=ventana.querySelector("[data-atras]");
+  const actaAbierta=ventana.querySelector("[data-acta-abierta]");
+  const reanudar=ventana.querySelector("[data-reanudar]");
+  const titulos={inicio:"Iniciar examen",propuesta:"Proponer para examen",historial:"Exámenes realizados",
+    examen:"Examen en curso",acta:"Acta de examen"};
+  let vistaActual="";
+  let ultimaActa=null;
+  let lectura=0;
+
+  function mostrarVista(vista){
+    lectura++;
+    vistaActual=vista;
+    titulo.textContent=titulos[vista];
+    reanudar.hidden=!editor.querySelector("form");
+    ventana.querySelectorAll("[data-panel]").forEach(panel=>panel.hidden=panel.dataset.panel!==vista);
+    if(!ventana.open)ventana.showModal();
+    ventana.scrollTop=0;
+    atras.focus({preventScroll:true});
+  }
+  function volver(){
+    if(ventana.querySelector('[aria-busy="true"]')||elegir.querySelector("button").disabled)return;
+    if(vistaActual==="acta"){
+      mostrarVista("historial");
+      ultimaActa?.focus();
+    } else if(vistaActual==="examen"){
+      mostrarVista("inicio");
+    } else {
+      lectura++;
+      aviso.textContent="";
+      ventana.close();
+      zona.dispatchEvent(new CustomEvent("mi-judo-citas-actualizadas",{bubbles:true}));
+    }
+  }
+  atras.addEventListener("click",volver);
+  ventana.addEventListener("cancel",evento=>{
+    evento.preventDefault();
+    volver();
+  });
+  zona.querySelectorAll("[data-abrir-examen]").forEach(boton=>boton.addEventListener("click",()=>{
+    mostrarVista(boton.dataset.abrirExamen);
+  }));
+  function retomar(){
+    mostrarVista("examen");
+    const form=editor.querySelector("form");
+    enfocarCampoExamen(dudaExamenDocente(form) ?? form.ultimoCampo);
+  }
+  reanudar.addEventListener("click",retomar);
+  ventana.querySelector("[data-alumno-examen]").textContent=ficha.nombre+" "+ficha.apellidos;
+  zona.querySelectorAll("[data-abrir-examen]").forEach(b=>b.disabled=false);
   let citaSeleccionada = null;
   function iniciarCita(cita) {
     if(elegir.querySelector("button").disabled)return;
@@ -164,30 +236,32 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
     elegir.elements.objetivo.innerHTML = datos.grados.map(grado =>
       `<option>${escapeHTML(grado)}</option>`).join("");
     elegir.hidden = !datos.grados.length;
-    historial.innerHTML = datos.actas.length ? datos.actas.map((acta, indice) =>
-      `<details class="examen-bloque"><summary>${escapeHTML(tituloActaDocente(acta))}</summary>
-        <div data-ver-acta="${indice}"></div></details>`).join("") : "<p>Todavía no has cerrado actas para este alumno.</p>";
-    historial.querySelectorAll("[data-ver-acta]").forEach(panel => {
-      panel.parentElement.addEventListener("toggle", async () => {
-        if (!panel.parentElement.open || panel.dataset.estado) return;
-        panel.dataset.estado = "cargando";
-        panel.textContent = "Cargando acta…";
+    const actas=datos.actas.slice().sort((a,b)=>Date.parse(b.fecha_cierre)-Date.parse(a.fecha_cierre));
+    historial.innerHTML=actas.length?actas.map((acta,indice)=>
+      `<button type="button" class="fila-acta" data-id-acta="${escapeHTML(acta.id)}" data-ver-acta="${indice}">${escapeHTML(tituloActaDocente(acta))}</button>`
+    ).join(""):"<p>Todavía no has cerrado actas para este alumno.</p>";
+    historial.querySelectorAll("[data-ver-acta]").forEach(boton=>{
+      boton.addEventListener("click",async()=>{
+        ultimaActa=boton;
+        mostrarVista("acta");
+        const turno=lectura;
+        actaAbierta.textContent="Cargando acta…";
         try {
-          const acta = resultadoClub(await clienteClub.rpc("mi_judo_leer_acta_examen", {
-            acta_id: datos.actas[panel.dataset.verActa].id
+          const acta=resultadoClub(await clienteClub.rpc("mi_judo_leer_acta_examen",{
+            acta_id:actas[boton.dataset.verActa].id
           }));
-          if (!acta) throw new Error("El acta ya no está disponible.");
-          panel.innerHTML = `<p>Evaluador: ${escapeHTML(acta.evaluador_nombre)} · Grado anterior:
-            ${escapeHTML(acta.grado_anterior ?? "Blanco")} ·
-            ${acta.promocion ? "Grado actualizado" : "Sin cambio de grado"}</p>
-            ${Object.values(acta.notas_detalle).some(item => Object.values(item.valoraciones ?? {}).some(v => v.nota))
-              ? (acta.notas_ejecucion ? `<p class="examen-nota"><strong>Observaciones generales</strong> ${escapeHTML(acta.notas_ejecucion)}</p>` : "")
-              : notasActaDocente(acta.notas_ejecucion, acta.notas_conocimiento)}
+          if(turno!==lectura)return;
+          if(!acta)throw new Error("El acta ya no está disponible.");
+          actaAbierta.innerHTML=`<h3>${escapeHTML(tituloActaDocente(acta))}</h3>
+            <p>Evaluador · ${escapeHTML(acta.evaluador_nombre)}</p>
+            <p>Grado anterior · ${escapeHTML(acta.grado_anterior??"Blanco")} ·
+            ${acta.promocion?"Grado actualizado":"Sin cambio de grado"}</p>
+            ${Object.values(acta.notas_detalle).some(item=>Object.values(item.valoraciones??{}).some(v=>v.nota))
+              ? (acta.notas_ejecucion?`<p class="examen-nota"><strong>Observaciones generales</strong> ${escapeHTML(acta.notas_ejecucion)}</p>`:"")
+              : notasActaDocente(acta.notas_ejecucion,acta.notas_conocimiento)}
             ${mostrarValoracionesActaDocente(acta)}`;
-          panel.dataset.estado = "cargado";
-        } catch (error) {
-          panel.textContent = mensajeClub(error);
-          delete panel.dataset.estado;
+        } catch(error){
+          if(turno===lectura)actaAbierta.textContent=mensajeClub(error);
         }
       });
     });
@@ -195,6 +269,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
       await pintarCitasDocente(citas,ficha,datos.grados,iniciarCita);
     } catch(error) {
       citas.textContent=mensajeClub(error);
+      ventana.querySelector("[data-agenda]").textContent=mensajeClub(error);
     }
   };
 
@@ -203,6 +278,10 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
     if (editor.querySelector("form") && !window.confirm("¿Quieres descartar las notas del examen abierto?")) return;
     const objetivo = elegir.elements.objetivo.value;
     const cita = citaSeleccionada;
+    const programada = [...ventana.querySelectorAll("[data-agenda] [data-grado-cita]")].some(
+      entrada => entrada.dataset.gradoCita === objetivo
+    );
+    if (!cita && programada && !window.confirm("Ya existe una cita para este grado. Si inicias un examen sin cita, la cita seguirá pendiente. ¿Continuar sin vincularla?")) return;
     const boton = elegir.querySelector("button");
     boton.disabled = true;
     aviso.textContent = "Cargando temario…";
@@ -213,7 +292,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
       editor.innerHTML = `<form class="club-form">
         <h3>Examen de ${escapeHTML(objetivo)} · ${escapeHTML(ficha.nombre+" "+ficha.apellidos)}</h3>
         <p>Marca las técnicas y los conceptos que preguntes para abrir su valoración.</p>
-        <label>Observaciones generales<textarea class="catalog-input" name="observaciones" maxlength="4000"></textarea></label>
+        ${observacionesDocente("observaciones","Observaciones generales",4000)}
         <div data-kihon-examen>${bloquesExamenDocente(programa, controlesValoracionDocente, "kihon")}</div>
         <button type="button" class="button button-outline" data-validar-kihon>Comprobar Kihon</button>
         <p data-estado-kihon role="status"></p>
@@ -230,13 +309,20 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
           <button type="button" class="button button-outline" data-descartar-examen>Descartar examen</button>
         </div>
       </form>`;
+      mostrarVista("examen");
       const form = editor.querySelector("form");
       const resumen = form.querySelector("[data-resumen-examen]");
       const tecnicas = form.querySelector("[data-tecnicas-examen]");
       const kihon = form.querySelector("[data-kihon-examen]");
       const estadoKihon = form.querySelector("[data-estado-kihon]");
       const resultado = form.elements.resultado;
-      form.addEventListener("focusin", e=>{if(e.target.name) editor.dataset.ultimoCampo=e.target.name;});
+      form.ultimoCampo=null;
+      form.addEventListener("focusin", e=>{if(e.target.name)form.ultimoCampo=e.target;});
+      form.addEventListener("input", e=>{
+        if(e.target.matches(".observaciones-docente textarea")){
+          e.target.closest("details").querySelector("small").hidden=!e.target.value.trim();
+        }
+      });
       form.querySelector("[data-volver-ficha-examen]").addEventListener("click",()=>{
         if(editor.getAttribute("aria-busy")!=="true") zona.dispatchEvent(new CustomEvent("mi-judo-volver-ficha",{bubbles:true}));
       });
@@ -256,7 +342,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
           estadoKihon.textContent = "Marca al menos una pregunta de Kihon.";
           return;
         }
-        const incompleto = [...kihon.querySelectorAll("select")].find(campo => campo.willValidate && !campo.validity.valid);
+        const incompleto = kihon.querySelector('input[type="radio"]:invalid:not(:disabled)');
         if (incompleto) {
           const grupo = incompleto.closest("details");
           if (grupo) grupo.open = true;
@@ -292,6 +378,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
         if (window.confirm("¿Quieres descartar el examen abierto y sus notas?")) {
           editor.replaceChildren();
           aviso.textContent = "";
+          mostrarVista("inicio");
         }
       });
       form.addEventListener("submit", async eventoCierre => {
@@ -306,10 +393,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
         const dudosa = preguntas.find(item => item.valoracion.nota==="?");
         if (dudosa) {
           aviso.textContent = "Cambia las valoraciones «?» antes de cerrar el acta.";
-          const campo = form.elements.namedItem("nota-" + dudosa.indice);
-          const grupo = campo.closest("details");
-          if (grupo) grupo.open = true;
-          campo.focus();
+          enfocarCampoExamen(dudaExamenDocente(form));
           return;
         }
         if (calificacion==="APTO" && !preguntas.some(item => item.bloque==="tecnicas")) {
@@ -333,6 +417,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
             ejecucion: datos.get("observaciones").trim(), conocimiento: "", detalle
           }));
           editor.replaceChildren();
+          mostrarVista("inicio");
           if (acta.promocion) actualizarGrado(acta.grado_objetivo, acta);
           aviso.textContent = `Acta cerrada · ${acta.resultado}. ${acta.promocion ? "Grado actualizado." : "Grado sin cambios."}`;
           try {
@@ -360,24 +445,39 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
   try {
     await actualizar();
   } catch (error) {
-    aviso.textContent = mensajeClub(error);
+    zona.querySelector("[data-error-examen]").textContent=mensajeClub(error);
+    aviso.textContent=mensajeClub(error);
   }
 }
 
 function seccionExamenDocente() {
-  return `<section class="catalog-card">
-    <h2>Exámenes</h2>
-    <div data-citas-profesor></div>
+  return `<section class="catalog-card acciones-docente">
     <span data-grado-actual hidden></span>
-    <form class="club-form" data-elegir-examen hidden>
-      <h3>Examen sin cita</h3>
-      <label>Grado a examinar<select name="objetivo" required></select></label>
-      <button class="button button-dark">Preparar examen</button>
-    </form>
-    <div data-editor-examen></div>
-    <p data-aviso-examen role="status"></p>
-    <details class="examen-bloque"><summary>Actas cerradas</summary>
-      <div data-historial-examen></div>
-    </details>
+    <button type="button" class="button button-dark" data-abrir-examen="inicio" disabled>Iniciar examen</button>
+    <button type="button" class="button button-outline" data-abrir-examen="propuesta" disabled>Proponer para examen</button>
+    <button type="button" class="button button-outline" data-abrir-examen="historial" disabled>Exámenes realizados</button>
+    <p data-error-examen role="status"></p>
+    <dialog class="ventana-docente" aria-labelledby="titulo-ventana-docente">
+      <header>
+        <button type="button" class="text-button" data-atras>← Volver</button>
+        <small data-alumno-examen></small>
+        <h2 id="titulo-ventana-docente"></h2>
+      </header>
+      <div data-panel="inicio">
+        <button type="button" class="button button-dark" data-reanudar hidden>Continuar examen en curso</button>
+        <h3>Con cita</h3>
+        <div data-agenda>Cargando citas…</div>
+        <form class="club-form" data-elegir-examen hidden>
+          <h3>Sin cita</h3>
+          <label>Cinturón<select name="objetivo" required></select></label>
+          <button class="button button-dark">Iniciar sin cita</button>
+        </form>
+      </div>
+      <div data-panel="propuesta" data-citas-profesor>Cargando grados…</div>
+      <div data-panel="historial" data-historial-examen>Cargando actas…</div>
+      <div data-panel="acta" data-acta-abierta></div>
+      <div data-panel="examen" data-editor-examen></div>
+      <p data-aviso-examen role="status"></p>
+    </dialog>
   </section>`;
 }

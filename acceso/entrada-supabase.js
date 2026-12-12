@@ -7,7 +7,7 @@ const scriptsAdministracion=["admin/panel.js","admin/gestion.js"];
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.9.2";
+    script.src=ruta+"?v=2.11.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -100,6 +100,7 @@ async function abrirMiJudo(){
     if(espacioClub==="profesor") {
       await cargarScriptClub("profesor/citas.js");
       await cargarScriptClub("profesor/examenes.js");
+      await cargarScriptClub("profesor/panel.js");
     }
     await cargarScriptClub("catalogo.js");
     if(espacioClub==="alumno")window.addEventListener("focus",()=>{

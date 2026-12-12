@@ -4233,7 +4233,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   }
   vista={pagina,grado,bloque};
   registros=[];
-  const titulo=pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):pagina==="administracion"&&window.miJudoSesionReal&&!puedeAdministrarSupabase()?"Mis alumnos":secciones[pagina];
+  const titulo=pagina==="filosofia"&&bibliotecaFilosofia[bloque]?bibliotecaFilosofia[bloque].titulo:g?(g.grupo==="dan"?"Cinturón negro · "+g.nombre:"Cinturón "+g.nombre.toLowerCase()):pagina==="administracion"&&window.miJudoSesionReal&&!puedeAdministrarSupabase()?"Inicio":secciones[pagina];
   if(tienePrograma(g)){
     ultimo={grado,bloque:bloque||"tecnicas"};
     try { almacenEstudio.setItem("mi-judo-ultimo-grado",JSON.stringify(ultimo)); } catch {}
