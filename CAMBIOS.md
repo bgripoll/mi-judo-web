@@ -1,3 +1,7 @@
+# Mi Judo 2.24.0 · Tarifas y calendario
+
+Desde 2.23.0 ejecutar 20261212000900_tarifas.sql y después actualizar la web. Administración → Economía permite configurar precios y meses por temporada. Incluye derechos de examen, inscripciones en campeonatos, cursos y equipaciones. El criterio familiar se configura por concepto y las regularizaciones se reservan a revisión administrativa. Sin generación de cargos.
+
 # Mi Judo 2.23.0 · Temporadas e inscripciones
 
 Desde 2.22.0 ejecutar 20261212000800_temporadas.sql antes de actualizar la web. Calendario configurable, movimientos de socios con fecha y autor, renovación, reincorporación y filtros. Las fichas existentes conservan sus licencias y accesos. Crear la temporada en Inicio y registrar cada inscripción desde Socios → Club por orden cronológico.
