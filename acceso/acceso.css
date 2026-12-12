@@ -7,3 +7,6 @@
 .acceso-registro{width:min(100%,620px)}
 .acceso-registro fieldset{display:grid;gap:12px;padding:12px}
 .acceso-registro fieldset[hidden]{display:none}
+#datos-alumno{min-width:0;margin:0;padding:12px;border:1px solid #ccd9df;border-radius:12px;display:grid;gap:12px}
+#datos-alumno legend{font-weight:700}
+#nombre-alumno{margin:0;overflow-wrap:anywhere}

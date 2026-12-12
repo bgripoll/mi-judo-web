@@ -2,7 +2,7 @@
 
 async function sociosClub(panel,inicio,cargar,estado){
   const [filas,profesores,cuentas]=await Promise.all([
-    clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor,alcance,usuario,grados_aprobados(grado),temporadas_federadas(temporada,estado,licencia),vinculos_familiares(familiar)").order("apellidos"),
+    clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance,usuario,grados_aprobados(grado),temporadas_federadas(temporada,estado,licencia),vinculos_familiares(familiar)").order("apellidos"),
     listarProfesoresSupabase(),
     clienteClub.from("cuentas_club").select("usuario,nombre").order("nombre")
   ]).then(([a,p,c])=>[resultadoClub(a),p,resultadoClub(c)]);
@@ -83,7 +83,7 @@ async function sociosClub(panel,inicio,cargar,estado){
     form.querySelector("small").textContent=visibles.length+" de "+socios.length+" · "+(f.curso?curso(f.curso):"Sin temporada");
     panel.querySelector("[data-resultados-socios]").innerHTML=visibles.map((a,i)=>`<button class="sc-socio" data-socio="${i}" style="--cinta:${a.nivel?grados[a.nivel-1].color:"#d5dfe6"}">
       <strong>${esc(a.nombre+" "+a.apellidos)}</strong><small>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</small>
-      <small>Licencia · ${licencias[licencia(a)]}${a.familia.length?" · Con familiar":""}</small></button>`).join("")||"<p>No hay coincidencias.</p>";
+      <small>${a.nacimiento===null?"Datos pendientes · ":""}Licencia · ${licencias[licencia(a)]}${a.familia.length?" · Con familiar":""}</small></button>`).join("")||"<p>No hay coincidencias.</p>";
     panel.querySelectorAll("[data-socio]").forEach(b=>b.onclick=()=>abrir(visibles[b.dataset.socio]));
   }
   form.oninput=filtrar;form.onsubmit=e=>e.preventDefault();form.onreset=()=>setTimeout(filtrar,0);
@@ -94,6 +94,10 @@ async function sociosClub(panel,inicio,cargar,estado){
     window.scrollTo(0,0);
     exp.firstElementChild.onclick=()=>{exp.hidden=true;lista.hidden=false;exp.replaceChildren();window.scrollTo(0,y);};
     const zona=exp.lastElementChild;
+    if(!a){
+        const familias=resultadoClub(await clienteClub.rpc("mi_judo_familias_activas"));
+        return altaSocio(zona,profesores,familias,cargar);
+      }
     try{
       const datos=a?await datosFichaSupabase(a.id):null;
       if(a)a.nacimiento=resultadoClub(await clienteClub.from("alumnos_club").select("nacimiento").eq("id",a.id).single()).nacimiento;
@@ -119,4 +123,58 @@ async function sociosClub(panel,inicio,cargar,estado){
   }
   panel.querySelector("[data-nuevo-socio]").onclick=()=>abrir(null);
   if(estado.nuevo){delete estado.nuevo;abrir(null);}
+}
+
+function altaSocio(zona,profesores,familias,cargar){
+
+  zona.innerHTML=`<section class="sc-box"><h2>Nuevo socio</h2>
+  <form class="club-form" data-guardar-ficha>
+    <label>Nombre del alumno<input name="nombres" required maxlength="100"></label>
+    <label>Apellidos<input name="apellidos_alumno" required maxlength="160"></label>
+    <label>Profesor<select name="profesor_asignado" required><option value="">Selecciona un profesor</option></select></label>
+    <label>Programa<select name="programa"></select></label>
+    <label>¿Quién gestionará la ficha?<select name="modo">
+      <option value="alumno">El alumno</option><option value="familiar">Un familiar nuevo · menor</option>
+      <option value="existente">Un familiar registrado · menor</option></select></label>
+    <label><span data-correo></span><input name="correo_destino" type="email" required maxlength="254"></label>
+    <label>Cuenta familiar<select name="responsable" required><option value="">Selecciona un familiar</option></select></label>
+    <p data-ayuda></p><button class="button button-dark"></button>
+  </form><p role="status"></p><button class="text-button" data-terminar hidden>Ir a socios →</button>
+  <details><summary>Alta manual sin invitación</summary>${formularioFichaSupabase(null,profesores)}<p role="status"></p></details></section>`;
+  const f=zona.querySelector("form"), c=f.elements, aviso=zona.querySelector("[role=status]");
+  conectarFichaSupabase(zona.querySelector("details"),null,null,()=>cargar("alumnos"));
+  profesores.forEach(p=>c.profesor_asignado.add(new Option(p.cuentas_club.nombre,p.usuario)));
+  Object.entries(alcancesEstudio).forEach(([id,t])=>c.programa.add(new Option(t,id)));
+  familias.forEach(p=>c.responsable.add(new Option(p.nombre+" · "+p.correo,p.usuario)));
+  for(const campo of f.querySelectorAll("input,select"))campo.classList.add("catalog-input");
+  c.modo.onchange=()=>{
+    const existe=c.modo.value==="existente";
+    c.correo_destino.parentElement.hidden=c.correo_destino.disabled=existe;
+    c.responsable.parentElement.hidden=c.responsable.disabled=!existe;
+    f.querySelector("[data-correo]").textContent=c.modo.value==="alumno"?"Correo del alumno":"Correo del familiar";
+    f.querySelector("[data-ayuda]").textContent=existe?
+      (familias.length?"El familiar podrá completar la ficha desde su perfil. No se enviará otro correo.":"Todavía no hay familiares autorizados."):
+      "El destinatario completará el nacimiento, teléfono y DNI opcional. La invitación del club dura 48 horas como máximo.";
+    f.querySelector("button").textContent=existe?"Guardar y vincular":"Guardar y enviar invitación";
+  };
+  c.modo.onchange();
+  conectarEnvioClub(f,aviso,async d=>{
+    if(d.modo==="existente"&&!confirm("¿Dar acceso a "+c.responsable.selectedOptions[0].text+" a la ficha de "+d.nombres+" "+d.apellidos_alumno+"?"))throw Error("Vinculación cancelada.");
+    aviso.textContent="Guardando ficha…";
+    const ficha=resultadoClub(await clienteClub.rpc("mi_judo_alta_breve",{correo_destino:null,responsable:null,...d}));
+    zona.querySelector("details").hidden=f.hidden=true;
+    const fin=zona.querySelector("[data-terminar]");
+    fin.hidden=false;fin.onclick=()=>cargar("alumnos");
+    zona.closest("[data-expediente]").firstElementChild.onclick=fin.onclick;
+    if(d.modo==="existente")return "Ficha guardada y vinculada. El familiar puede completar los datos desde Mi perfil.";
+    aviso.textContent="Ficha guardada. Enviando invitación…";
+    try{
+      const r=await clienteClub.functions.invoke("invitar-club",{body:{correo:d.correo_destino,rol:d.modo,ficha,
+        nombre:d.modo==="familiar"?"Familiar de "+d.nombres:(d.nombres+" "+d.apellidos_alumno).slice(0,160)}});
+      if(r.error)throw r.error;
+      return "Ficha guardada. Invitación enviada a "+d.correo_destino+".";
+    }catch{
+      return "Ficha guardada. No se pudo confirmar el envío. Revisa Invitaciones antes de reintentar con la misma ficha.";
+    }
+  },mensaje=>{aviso.textContent=mensaje;});
 }

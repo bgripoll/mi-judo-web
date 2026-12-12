@@ -5,11 +5,11 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aceptar invitación · Mi Judo</title>
-  <link rel="stylesheet" href="../styles.css?v=2.21.0">
-  <link rel="stylesheet" href="acceso.css?v=2.21.0">
+  <link rel="stylesheet" href="../styles.css?v=2.22.0">
+  <link rel="stylesheet" href="acceso.css?v=2.22.0">
   <script src="../vendor/supabase-2.120.0.js" defer></script>
-  <script src="supabase-club.js?v=2.21.0" defer></script>
-  <script src="invitacion.js?v=2.21.0" defer></script>
+  <script src="supabase-club.js?v=2.22.0" defer></script>
+  <script src="invitacion.js?v=2.22.0" defer></script>
 </head>
 <body class="pagina-acceso">
   <main class="acceso-contenedor">
@@ -18,7 +18,12 @@
       <p id="aviso-invitacion" role="status">Comprobando invitación…</p>
       <form class="club-form" id="form-invitacion" hidden>
         <label>Nombre y apellidos<input class="catalog-input" name="nombre" maxlength="160" required></label>
-        <label id="contacto-invitacion" hidden>Teléfono de contacto (opcional)<input class="catalog-input" type="tel" name="telefono" maxlength="40"></label>
+        <label id="contacto-invitacion" hidden><span id="etiqueta-telefono">Teléfono de contacto</span><input class="catalog-input" type="tel" name="telefono" maxlength="40"></label>
+        <fieldset id="datos-alumno" hidden disabled>
+          <legend>Datos del alumno</legend><p id="nombre-alumno"></p>
+          <label>Fecha de nacimiento del alumno<input class="catalog-input" type="date" name="fecha" required></label>
+          <label>DNI del alumno (opcional)<input class="catalog-input" name="dni" pattern="[0-9]{8}[a-zA-Z]" placeholder="12345678A" maxlength="9"></label>
+        </fieldset>
         <label>Contraseña<input class="catalog-input" name="clave" type="password" minlength="12" autocomplete="new-password" required></label>
         <label>Repite la contraseña<input class="catalog-input" name="repeticion" type="password" minlength="12" autocomplete="new-password" required></label>
         <button class="button button-dark">Confirmar y activar mi cuenta</button>

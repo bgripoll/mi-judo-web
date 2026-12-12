@@ -40,7 +40,7 @@ function panelMiFichaSupabase(){
   const ficha=window.miJudoSesionReal.ficha??window.miJudoSesionReal.fichaPersonal;
   const selector=fichasFamiliares?.length?`<nav aria-label="Fichas vinculadas">
     ${fichaPropia?'<a class="text-button" href="alumno/index.html#mi-ficha">Mi propia ficha</a>':""}
-    ${fichasFamiliares.map(f=>`<a class="text-button" href="familiar/index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}</a>`).join(" · ")}
+    ${fichasFamiliares.map(f=>`<a class="text-button" href="familiar/index.html?ficha=${encodeURIComponent(f.id)}#mi-ficha" ${ficha?.id===f.id?'aria-current="page"':""}>${escapeHTML(f.nombre+" "+f.apellidos)}${f.nacimiento===null?" · Pendiente":""}</a>`).join(" · ")}
   </nav>`:"";
   return `<section class="catalog-card"><h2>${escapeHTML(cuenta.nombre)}</h2>
     <p>${escapeHTML(roles.map(rol=>rolesClub[rol]||rol).join(" · "))}</p>${selector}
@@ -57,6 +57,16 @@ async function iniciarMiFichaSupabase(){
   try {
     const datos=await datosFichaSupabase(ficha.id);
     destino.innerHTML=mostrarDatosFichaClub(ficha,datos);
+    if(vistaFamiliar&&ficha.nacimiento===null){
+      destino.insertAdjacentHTML("afterbegin",`<form class="club-form"><h3>Completar los datos del menor</h3>
+        <label>Fecha de nacimiento<input class="catalog-input" name="fecha" type="date" required></label>
+        <label>DNI del menor (opcional)<input class="catalog-input" name="dni" pattern="[0-9]{8}[a-zA-Z]"></label>
+        <label>Teléfono de contacto familiar<input class="catalog-input" type="tel" name="movil" required maxlength="40"></label>
+        <button class="button button-dark">Completar ficha</button><p role="status"></p></form>`);
+      conectarEnvioClub(destino.querySelector("form"),destino.querySelector("[role=status]"),async d=>
+        resultadoClub(await clienteClub.rpc("mi_judo_completar_ficha",{ficha:ficha.id,...d})),()=>location.reload());
+      return;
+    }
     const hoy=new Date();
     hoy.setFullYear(hoy.getFullYear()-18);
     if(vistaFamiliar&&datos.contacto&&new Date(ficha.nacimiento+"T23:59:59")>hoy){
@@ -529,12 +539,12 @@ async function pintarSolicitudesSupabase(destino){
 }
 
 async function pintarVinculosSupabase(destino){
-  const [alumnos,cuentas,vinculos]=await Promise.all([
+  const [alumnos,cuentas,vinculos,familiares]=await Promise.all([
     clienteClub.from("alumnos_club").select("id,nombre,apellidos").order("apellidos"),
     clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"),
-    clienteClub.from("vinculos_familiares").select("familiar,alumno")
+    clienteClub.from("vinculos_familiares").select("familiar,alumno"),clienteClub.rpc("mi_judo_familias_activas")
   ]).then(respuestas=>respuestas.map(resultadoClub));
-  const familiares=cuentas.filter(c=>c.autorizada&&c.roles_club.some(r=>r.rol==="familiar"));
+
   const nombreAlumno=id=>alumnos.find(a=>a.id===id);
   destino.innerHTML=`<section class="catalog-card"><h2>Vínculos familiares</h2>
     <p>Selecciona una cuenta con el rol Familiar y el alumno que podrá consultar.</p>
@@ -546,8 +556,8 @@ async function pintarVinculosSupabase(destino){
         <button class="button button-dark">Autorizar familiar</button>
       </form></details>
     ${familiares.length&&alumnos.length?`<form class="club-form" data-nuevo-vinculo>
-      <label>Cuenta familiar<select name="familiar">${familiares.map(f=>`<option value="${escapeHTML(f.usuario)}">${escapeHTML(f.nombre)}</option>`).join("")}</select></label>
-      <label>Alumno<select name="alumno">${alumnos.map(a=>`<option value="${escapeHTML(a.id)}">${escapeHTML(a.nombre+" "+a.apellidos)}</option>`).join("")}</select></label>
+      <label>Cuenta familiar<select name="familiar" required><option value="">Elige un familiar</option>${familiares.map(f=>`<option value="${escapeHTML(f.usuario)}">${escapeHTML(f.nombre+" · "+f.correo+" "+(f.telefono||""))}</option>`).join("")}</select></label>
+      <label>Alumno<select name="alumno" required><option value="">Elige un alumno</option>${alumnos.map(a=>`<option value="${escapeHTML(a.id)}">${escapeHTML(a.nombre+" "+a.apellidos)}</option>`).join("")}</select></label>
       <button class="button button-dark">Vincular</button></form>`:"<p>Necesitas al menos una cuenta familiar autorizada y una ficha de alumno. Puedes asignar el rol Familiar en Usuarios y roles.</p>"}
     <p role="status"></p><h3>Vínculos activos</h3>
     ${vinculos.length?`<ul class="perfil-historial">${vinculos.map((v,i)=>{const a=nombreAlumno(v.alumno);return `<li>
@@ -563,7 +573,12 @@ async function pintarVinculosSupabase(destino){
   conectarEnvioClub(destino.querySelector("[data-autorizar-familiar]"),aviso,async datos=>{
     resultadoClub(await clienteClub.rpc("mi_judo_autorizar_familiar",datos));
   },()=>pintarVinculosSupabase(destino));
-  conectarEnvioClub(destino.querySelector("[data-nuevo-vinculo]"),aviso,v=>guardar(v,true),()=>pintarVinculosSupabase(destino));
+  conectarEnvioClub(destino.querySelector("[data-nuevo-vinculo]"),aviso,v=>{
+    if(vinculos.some(x=>x.alumno===v.alumno&&x.familiar===v.familiar))throw Error("Este vínculo ya existe.");
+    const a=nombreAlumno(v.alumno);
+    if(!confirm("¿Dar acceso a "+familiares.find(x=>x.usuario===v.familiar).nombre+" a la ficha de "+a.nombre+" "+a.apellidos+"?"))throw Error("Vinculación cancelada.");
+    return guardar(v,true);
+  },()=>pintarVinculosSupabase(destino));
   destino.querySelectorAll("[data-quitar-vinculo]").forEach(b=>b.addEventListener("click",async()=>{
     b.disabled=true;
     try {

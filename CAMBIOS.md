@@ -1,3 +1,7 @@
+# Mi Judo 2.22.0 · Altas y familias
+
+Desde 2.21.0 ejecutar 20261212000700_altas.sql antes de actualizar la web. Alta breve de socio con invitación a alumno o familiar, vinculación a una familia existente, datos pendientes en el directorio y fecha de nacimiento, teléfono y DNI opcional al completar la ficha. Se conserva el alta manual.
+
 # Mi Judo 2.21.0 · Administración de socios
 
 Desde 2.20.0 actualizar solo la web. Resumen por temporada, directorio con filtros y expediente con datos, familia y deporte. Los recuentos se refieren a fichas y registros federativos. La gestión económica y el nuevo flujo de invitación quedan pendientes.
