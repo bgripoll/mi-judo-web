@@ -741,3 +741,8 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .lf-editor select{min-width:0;width:100%;max-width:100%}
 .lf-editor form{scroll-margin:88px}
 .lf-editor [role=alert]{color:#a22624}
+.cq .sc-tabs{gap:4px}
+.cq .sc-box .button{margin-top:14px;width:100%}
+.cq .eco-fila{line-height:1.55}
+.cq label{display:block}
+.cq select{max-width:100%}

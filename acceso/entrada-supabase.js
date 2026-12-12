@@ -2,12 +2,12 @@
 
 const zonaEntradaClub=document.getElementById("page-explorar");
 const scriptsComunes=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/contenidos.js","profesor/datos.js","admin/licencias.js","admin/gestion-supabase.js"];
-const scriptsAdministracion=["admin/panel.js","admin/avisos.js","admin/socios.js","admin/economia.js","admin/bonificaciones.js"];
+const scriptsAdministracion=["admin/panel.js","admin/avisos.js","admin/socios.js","admin/economia.js","admin/bonificaciones.js","admin/cuotas.js"];
 
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.26.0";
+    script.src=ruta+"?v=2.27.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);

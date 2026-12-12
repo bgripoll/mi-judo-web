@@ -196,7 +196,7 @@ async function sociosClub(panel,inicio,cargar,estado){
       zona.innerHTML=`<section class="sc-box"><h2>${a?esc(a.nombre+" "+a.apellidos):"Nuevo socio"}</h2>
       ${a?`<p>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</p>
       <div class="sc-tabs">${["Resumen","Datos","Familia","Deporte","Club"].map((n,i)=>`<button data-tab-socio="${i}">${n}</button>`).join("")}</div>
-      <div data-hoja>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),resumenLic(a)],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
+      <div data-hoja><button class="text-button" data-exp-economico>Expediente económico →</button>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),resumenLic(a)],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
       <div data-hoja hidden>${mostrarDatosFichaClub(a,datos,true)}<details><summary>Editar ficha</summary>${formularioFichaSupabase(a,profesores)}</details></div>
       <div data-hoja hidden>${a.familia.map(n=>`<p>${esc(n)}</p>`).join("")||"<p>Sin familiares vinculados.</p>"}<button class="text-button" data-abrir-familias>Gestionar vínculos →</button></div>
       <div data-hoja hidden><h3>Grados aprobados</h3>${listadoGradosFichaClub(datos.grados)}<h3>Licencias</h3>
@@ -207,6 +207,7 @@ async function sociosClub(panel,inicio,cargar,estado){
         tabs.forEach(t=>t.setAttribute("aria-pressed",String(t===b)));
         zona.querySelectorAll("[data-hoja]").forEach((h,j)=>h.hidden=j!==i);
       });
+      zona.querySelector("[data-exp-economico]").onclick=()=>{estado.economico=a.id;cargar("cuotas");};
       fichaClub(a,zona.querySelector("[data-club-socio]"));
       const lic=zona.querySelector("[data-guardar-temporada]").elements;
       lic.temporada.value=estado.curso;

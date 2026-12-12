@@ -1,3 +1,7 @@
+# Mi Judo 2.27.0 · Clases y cuotas
+
+Desde 2.26.0 ejecutar 20261212001200_cuotas.sql antes de actualizar la web. Gestión independiente de clases, simulación y confirmación de cargos, expediente económico y anulaciones. No se generan cargos al instalar. No incluye registro de cobros.
+
 # Mi Judo 2.26.0 · Licencias múltiples
 
 Desde 2.25.0 ejecutar 20261212001100_licencias.sql y actualizar la web a continuación. Clasificar las licencias históricas desde Socios → Deporte. Judo, defensa personal, monitor, entrenador y árbitro por temporada. Tarifa orientativa, coste del club, filtro por modalidad y estado y cómputo familiar sin duplicados. Sin generación de cargos.
