@@ -420,11 +420,11 @@ function formularioHistorialSupabase(admin){
     <label>Grado<select name="grado">${gradosDocencia.map(g=>`<option>${escapeHTML(g)}</option>`).join("")}</select></label>
     <label>Fecha<input class="catalog-input" type="date" name="fecha" required></label><button class="button button-dark">Guardar grado</button>
     </form></details>`:""}
-    <details><summary>Registrar temporada</summary><form class="club-form" data-guardar-temporada>
+    <details><summary>Registrar o editar licencia</summary><form class="club-form" data-guardar-temporada>
     <label>Año inicial<input class="catalog-input" type="number" min="1900" max="2099" name="temporada" required></label>
     <label>Federación<input class="catalog-input" name="federacion" required></label>
     <label>Estado<select name="estado"><option value="pendiente">Pendiente</option><option value="confirmada">Confirmada</option><option value="baja">Baja</option></select></label>
-    <label>Licencia<input class="catalog-input" name="licencia"></label><button class="button button-dark">Guardar temporada</button>
+    <label>Licencia<input class="catalog-input" name="licencia"></label><button class="button button-dark">Guardar licencia</button>
     </form></details>`;
 }
 function conectarEnvioClub(form,aviso,operar,actualizar){

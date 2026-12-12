@@ -1,3 +1,7 @@
+# Mi Judo 2.23.0 · Temporadas e inscripciones
+
+Desde 2.22.0 ejecutar 20261212000800_temporadas.sql antes de actualizar la web. Calendario configurable, movimientos de socios con fecha y autor, renovación, reincorporación y filtros. Las fichas existentes conservan sus licencias y accesos. Crear la temporada en Inicio y registrar cada inscripción desde Socios → Club por orden cronológico.
+
 # Mi Judo 2.22.0 · Altas y familias
 
 Desde 2.21.0 ejecutar 20261212000700_altas.sql antes de actualizar la web. Alta breve de socio con invitación a alumno o familiar, vinculación a una familia existente, datos pendientes en el directorio y fecha de nacimiento, teléfono y DNI opcional al completar la ficha. Se conserva el alta manual.

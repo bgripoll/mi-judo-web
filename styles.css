@@ -714,3 +714,10 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .sc-top h2{font-size:18px}
 .sc-box{padding:13px}
 }
+.sc-curso .sc-grid{margin:12px 0}
+.sc-curso .sc-grid button:first-child{background:#15584f}
+[data-club-socio] select{display:block;width:100%;margin-top:6px}
+[data-club-socio] h3,.sc-curso h3{margin-bottom:6px}
+.sc-tabs{gap:2px;margin:6px 0 15px}
+.sc-tabs button{padding:3px 1px;font-size:clamp(12px,3.4vw,14px)}
+[data-club-socio] .club-form{margin:12px 0 22px}
