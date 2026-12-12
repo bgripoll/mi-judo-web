@@ -49,7 +49,7 @@ async function tesoreriaClub(panel,estado,navegar){
    <nav class="sc-tabs">${Object.entries(menu).map(([v,n])=>`<button data-tes="${v}" aria-pressed="${v===vista}">${n}</button>`).join("")}</nav>
    <p role="status">${esc(aviso)}</p><div data-tes-body></div></section>`;
   const zona=panel.querySelector("[data-tes-body]");
-  panel.querySelector("[data-periodo]").onchange=e=>{c=cursos.find(t=>t.temporada===+e.target.value);cargar();};
+  panel.querySelector("[data-periodo]").onchange=e=>{estado.curso=e.target.value;c=cursos.find(t=>t.temporada===+e.target.value);cargar();};
   function ir(v){vista=v;pintar();window.scrollTo(0,0);}
   panel.querySelectorAll("[data-tes]").forEach(b=>b.onclick=()=>ir(b.dataset.tes));
   if(vista==="resumen"){

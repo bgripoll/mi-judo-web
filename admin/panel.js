@@ -172,6 +172,7 @@ function iniciarGestorCitas(aviso){
     fuente.value=cita?.fuente??"";
     activa.checked=cita?.activa??true;
     formulario.hidden=false;
+    lista.before(formulario);
     texto.focus();
   }
   function pintar(){

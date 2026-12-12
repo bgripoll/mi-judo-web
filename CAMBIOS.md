@@ -1,3 +1,11 @@
+# Mi Judo 2.31.1 · Revisión de administración
+
+- Menú móvil, lateral de escritorio, búsqueda de secciones y atajos de cobros y agenda.
+- Resumen con incidencias, filtros extraíbles y temporada compartida durante la navegación.
+- Selección del socio y retorno desde cobros, cuotas y vínculos. Aviso de reparto para actividades.
+- Búsqueda en usuarios, asignaciones, vínculos e invitaciones. Revisión de solicitudes y permisos en contexto.
+- Sin cambios SQL. No incluye las funciones previstas para la 2.32.
+
 # Mi Judo 2.31.0 · Actividades y palmarés
 
 - Agenda por temporada, mes y tipo. Organización y participación del club.

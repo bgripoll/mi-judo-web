@@ -81,7 +81,7 @@ async function informesClub(panel,estado){
    };
   }catch(err){if(n===turno)zona.textContent=err.message;}
  }
- sel.onchange=cargar;await cargar();
+ sel.onchange=()=>{if(sel.value.startsWith("T"))estado.curso=sel.value.slice(1);cargar();};await cargar();
 }
 // SpreadsheetML 2003. Las celdas de texto nunca se interpretan como fórmulas.
 function excelClub(rows,nombre){

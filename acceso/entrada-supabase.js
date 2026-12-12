@@ -7,7 +7,7 @@ const scriptsAdministracion=["admin/panel.js","admin/avisos.js","admin/socios.js
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.31.0";
+    script.src=ruta+"?v=2.31.1";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);

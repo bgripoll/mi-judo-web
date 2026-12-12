@@ -42,11 +42,11 @@ async function economiaClub(panel,estado){
    const selector=panel.querySelector("select");
    selector.onchange=()=>{
      if(sucio&&!confirm("¿Descartar los cambios sin guardar?")){selector.value=c.temporada;return;}
-     c=cursos.find(t=>t.temporada===+selector.value);sucio=false;pintar();
+     estado.curso=selector.value;c=cursos.find(t=>t.temporada===+selector.value);sucio=false;delete panel.dataset.borradorTarifas;pintar();
    };
    if(previo)panel.querySelector("[data-copiar]").onclick=()=>{
      if(confirm("¿Sustituir el borrador por las tarifas y meses de la temporada anterior? Revisa el calendario antes de guardar.")){
-      sucio=true;pintar(previo.datos);
+      sucio=true;panel.dataset.borradorTarifas="";pintar(previo.datos);
      }
    };
    const filas=[];
@@ -80,7 +80,7 @@ async function economiaClub(panel,estado){
      const input=editor.querySelector("input"),nombre=input.value.trim();
      if(!nombre||conceptos.some(x=>normalizar(x.nombre)===normalizar(nombre))){editor.querySelector("small").textContent="Introduce un nombre diferente.";return;}
      const x={id:"extra-"+crypto.randomUUID(),nombre,grupo:editor.querySelector("select").value,importe:null,familiar:null,criterio:"sin"};
-     conceptos.push(x);input.value="";editor.querySelector("small").textContent="";boton.click();agregar(x).focus();sucio=true;
+     conceptos.push(x);input.value="";editor.querySelector("small").textContent="";boton.click();agregar(x).focus();sucio=true;panel.dataset.borradorTarifas="";
    };
    const leerMeses={};
    for(const mes of calendario){
@@ -109,7 +109,7 @@ async function economiaClub(panel,estado){
      form.querySelector("[data-total]").textContent="Clases a tarifa general · "+euros(total)+(pendientes?" · "+pendientes+" meses pendientes":"");
    }
    calcular();
-   form.oninput=()=>{calcular();sucio=true;aviso.textContent="Cambios sin guardar";};
+   form.oninput=()=>{calcular();sucio=true;panel.dataset.borradorTarifas="";aviso.textContent="Cambios sin guardar";};
    form.addEventListener("invalid",e=>{for(let el=e.target;el;el=el.parentElement)if(el.tagName==="DETAILS")el.open=true;},true);
    form.onsubmit=async e=>{
      e.preventDefault();
@@ -119,7 +119,7 @@ async function economiaClub(panel,estado){
      panel.querySelector(".eco").inert=true;
      try{
        destino.revision=resultadoClub(await clienteClub.rpc("mi_judo_guardar_tarifas",{curso:c.temporada,version_actual:c.revision,config}));
-       destino.datos=config;sucio=false;aviso.textContent="Configuración guardada · Revisión "+destino.revision;
+       destino.datos=config;sucio=false;delete panel.dataset.borradorTarifas;aviso.textContent="Configuración guardada · Revisión "+destino.revision;
      }catch(error){aviso.textContent=mensajeClub(error);}
      finally{panel.querySelector(".eco").inert=false;}
    };

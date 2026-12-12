@@ -113,53 +113,82 @@ async function actualizarPendientesClub(){
 function panelGestionSupabase(){
   const admin=puedeAdministrarSupabase();
   if(!admin)return '<div id="gestion-real-contenido" class="gestion-contenido panel-docente"></div>';
-  return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p></div>
-    ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
-    <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
-    <button class="text-button" type="button" data-gestion-real="inicio">Inicio</button><button class="text-button" data-gestion-real="alumnos">Socios</button>
-    <div><h2>Accesos y permisos</h2>
-      <button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button>
-      <button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>
-      <button class="text-button" type="button" data-gestion-real="invitaciones">Invitaciones</button>
-    </div><div><h2>Club</h2>
-      <button class="text-button" type="button" data-gestion-real="avisos">Comunicación · Avisos</button>
-      <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
-      <button class="text-button" type="button" data-gestion-real="actividades">Actividades y palmarés</button>
-      <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
-    </div><div><h2>Economía</h2><button class="text-button" type="button" data-gestion-real="economia">Tarifas y calendario</button>
-      <button class="text-button" type="button" data-gestion-real="beneficios">Familias y bonificaciones</button>
-      <button class="text-button" type="button" data-gestion-real="cuotas">Clases y cuotas</button>
-      <button class="text-button" type="button" data-gestion-real="cobros">Cobros y recibos</button>
-      <button class="text-button" type="button" data-gestion-real="tesoreria">Tesorería y cuentas</button>
-      <button class="text-button" type="button" data-gestion-real="informes">Informes y cierre</button>
-    </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
-    <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>
-    </nav></details><nav class="sc-nav"><button data-gestion-real="inicio">Inicio</button><button data-gestion-real="alumnos">Socios</button><button data-mas-club>Más ▴</button></nav><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
+  const grupos=[
+    ["Club",[["inicio","Inicio"],["alumnos","Socios","alumnos licencias alta renovación"],["actividades","Actividades y palmarés","competiciones campeonatos medallas"],["profesores","Profesores y asignaciones"],["avisos","Avisos del club","comunicación"]]],
+    ["Economía",[["cobros","Cobros y recibos","pagos saldo"],["cuotas","Clases y cuotas","cargos mensualidades expediente"],["tesoreria","Tesorería y cuentas","gastos ingresos banco caja federación"],["informes","Informes y cierre","balance pendientes asamblea"],["economia","Tarifas y calendario","precios"],["beneficios","Bonificaciones familiares e individuales","descuentos ayudas"]]],
+    ["Accesos",[["cuentas","Usuarios y roles","permisos"],["invitaciones","Invitaciones"],["solicitudes","Solicitudes de registro"],["familias","Vínculos familiares","acceso tutores"]]],
+    ["Administración",[["contenidos","Contenidos","técnicas kihon filosofía citas"],["historial","Historial de cambios"]]]
+  ];
+  return `<div class="gestion-layout">
+    <aside data-lateral><section class="gestion-menu">
+      <div class="sc-top"><strong>Administración</strong><button class="text-button" data-cerrar-menu>Cerrar ×</button></div>
+      <input type="search" class="catalog-input" aria-label="Buscar sección" placeholder="Buscar sección" data-busca-menu>
+      <nav aria-label="Gestión del club">${grupos.map(([grupo,items])=>`<div><h2>${grupo}</h2>${items.map(([id,label,keys=""])=>`<button class="text-button" data-gestion-real="${id}" data-claves="${keys}">${label}</button>`).join("")}</div>`).join("")}</nav>
+      <p data-sin-menu hidden>Sin coincidencias.</p>
+    </section></aside>
+    <dialog aria-label="Secciones de administración" class="menu31"></dialog>
+    <nav class="sc-nav" aria-label="Atajos de administración"><button data-gestion-real="inicio">Inicio</button><button data-gestion-real="alumnos">Socios</button><button data-directo="cobros">Cobros</button><button data-directo="actividades">Agenda</button><button data-mas-club aria-haspopup="dialog">Más</button></nav>
+    <div><button class="button button-dark" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button>
+    <div data-retorno></div><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div></div>`;
 }
 async function iniciarGestionSupabase(){
   const destino=document.getElementById("gestion-real-contenido");
   if(!destino||!puedeEnsenarSupabase())return;
   const admin=puedeAdministrarSupabase();
   if(!admin)return iniciarPanelDocente(destino);
-  const estado={};
-  const menu=estudio.querySelector(".gestion-menu");
-  const movil=matchMedia("(max-width: 700px)");
-  menu.open=!movil.matches;
-  estudio.querySelector("[data-mas-club]").onclick=()=>{menu.open=!menu.open;window.scrollTo(0,0);};
+  const estado={},menu=estudio.querySelector(".gestion-menu"),movil=matchMedia("(max-width: 700px)");
+  const lateral=estudio.querySelector("[data-lateral]"),dialogo=estudio.querySelector(".menu31");
+  const buscar=menu.querySelector("[data-busca-menu]"),mas=estudio.querySelector("[data-mas-club]");
+  const enlaces=[...menu.querySelectorAll("[data-gestion-real]")];
+  const directos=["inicio","alumnos","cobros","actividades"];
+  const filtrar=()=>{
+    for(const b of enlaces)b.hidden=(movil.matches&&!buscar.value&&directos.includes(b.dataset.gestionReal))||!normalizar(b.textContent+" "+b.dataset.claves+" "+b.parentElement.firstElementChild.textContent).includes(normalizar(buscar.value.trim()));
+    for(const grupo of menu.querySelectorAll("nav>div"))grupo.hidden=!grupo.querySelector("button:not([hidden])");
+    menu.querySelector("[data-sin-menu]").hidden=enlaces.some(b=>!b.hidden);
+  };
+  buscar.oninput=filtrar;
+  buscar.onkeydown=e=>{
+    if(e.key==="Enter"&&buscar.value.trim())menu.querySelector("button[data-gestion-real]:not([hidden])")?.click();
+    if(e.key==="Escape"&&buscar.value){e.preventDefault();buscar.value="";filtrar();}
+  };
+  const ubicar=()=>{
+    if(!destino.isConnected){movil.removeEventListener("change",ubicar);return;}
+    if(dialogo.open)dialogo.close();
+    (movil.matches?dialogo:lateral).append(menu);
+    buscar.value="";filtrar();
+  };
+  ubicar();
+  iniciarGestionSupabase.desconectar?.();
+  iniciarGestionSupabase.desconectar=()=>movil.removeEventListener("change",ubicar);
+  movil.addEventListener("change",ubicar);
+  mas.onclick=()=>{buscar.value="";filtrar();dialogo.showModal();dialogo.scrollTop=0;};
+  menu.querySelector("[data-cerrar-menu]").onclick=()=>dialogo.close();
+  dialogo.onclick=e=>{if(e.target===dialogo)dialogo.close();};
+  let actual="";
   const cargar=async apartado=>{
+    if(!destino.isConnected)return;
+    if(dialogo.open)dialogo.close();
+    actual=apartado;
+    buscar.value="";filtrar();
     window.scrollTo(0,0);
-    if(movil.matches)menu.open=false;
-    estudio.querySelectorAll(".sc-nav [data-gestion-real]").forEach(b=>b.setAttribute("aria-current",b.dataset.gestionReal===apartado?"page":"false"));
+    const retorno=estudio.querySelector("[data-retorno]");
+    retorno.replaceChildren();
+    if(estado.origen&&["cuotas","familias","cobros"].includes(apartado)){
+      const origen=estado.origen,b=document.createElement("button");
+      b.className="text-button";b.textContent="← "+origen.nombre;
+      b.onclick=()=>{
+        if(origen.actividad){estado.abrirEvento=origen.actividad;cargar("actividades");}
+        else {estado.reabrir=origen.id;estado.tab=origen.tab;cargar("alumnos");}
+      };
+      retorno.append(b);
+    }else delete estado.origen;
+    estudio.querySelectorAll(".gestion-menu [data-gestion-real],.sc-nav button").forEach(b=>{
+      if((b.dataset.gestionReal||b.dataset.directo)===apartado||(b===mas&&!directos.includes(apartado)))b.setAttribute("aria-current","page");
+      else b.removeAttribute("aria-current");
+    });
     const panel=document.createElement("div");
     panel.textContent="Cargando…";
     destino.replaceChildren(panel);
-    estudio.querySelectorAll(".gestion-menu [data-gestion-real]").forEach(b=>{
-      if(b.dataset.gestionReal===apartado)b.setAttribute("aria-current","page");
-      else b.removeAttribute("aria-current");
-    });
-    if(window.matchMedia("(max-width: 700px)").matches&&apartado!=="alumnos"){
-      estudio.querySelector(".gestion-menu").open=false;
-    }
     try {
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(panel);
       else if(apartado==="economia"&&admin)await economiaClub(panel,estado);
@@ -172,16 +201,26 @@ async function iniciarGestionSupabase(){
       else if(apartado==="avisos"&&admin)await gestionarAvisos(panel);
       else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(panel);
       else if(apartado==="historial"&&admin)await pintarHistorialSupabase(panel);
-      else if(apartado==="familias"&&admin)await pintarVinculosSupabase(panel);
+      else if(apartado==="familias"&&admin)await pintarVinculosSupabase(panel,estado.origen?.id);
       else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(panel);
       else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(panel);
       else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(panel);
       else await sociosClub(panel,apartado==="inicio",cargar,estado);
     } catch(error){
       panel.textContent=mensajeClub(error);
+      const retry=document.createElement("button");retry.className="text-button";retry.dataset.reintentar="";
+      retry.textContent="Volver a intentar";retry.onclick=()=>cargar(apartado);panel.append(retry);
     }
   };
-  estudio.querySelectorAll("[data-gestion-real]").forEach(b=>b.addEventListener("click",()=>cargar(b.dataset.gestionReal)));
+  estudio.querySelectorAll("[data-gestion-real],[data-directo]").forEach(b=>b.onclick=()=>{
+    const ruta=b.dataset.gestionReal||b.dataset.directo;
+    if(actual===ruta&&ruta!=="alumnos"&&ruta!=="solicitudes"&&!estado.origen&&!destino.querySelector("[data-act=volver]")&&!destino.querySelector("[data-reintentar]")){
+      if(dialogo.open)dialogo.close();
+      window.scrollTo(0,0);return;
+    }
+    if(destino.querySelector("[data-borrador-tarifas]")&&!confirm("¿Salir sin guardar las tarifas?"))return;
+    delete estado.origen;cargar(ruta);
+  });
   mostrarAvisoPendientesClub();
   actualizarPendientesClub();
   await cargar("inicio");
@@ -470,6 +509,20 @@ function conectarFichaSupabase(detalle,ficha,actuales,actualizar){
   },actualizar);
   licenciasClub.conectar(detalle,ficha,actuales,actualizar);
 }
+function busquedaAdmin(lista,etiqueta,selector="li"){
+  if(!lista)return;
+  const items=[...lista.querySelectorAll(selector)];
+  if(!items.length)return;
+  const input=document.createElement("input"),n=document.createElement("small");
+  input.type="search";input.className="catalog-input";input.placeholder=etiqueta;input.setAttribute("aria-label",etiqueta);
+  n.setAttribute("role","status");
+  lista.before(input,n);
+  input.oninput=()=>{
+    const q=normalizar(input.value);
+    for(const item of items)item.hidden=!normalizar(item.textContent).includes(q);
+    n.textContent=q?items.filter(item=>!item.hidden).length+" de "+items.length:"";
+  };
+}
 async function pintarCuentasSupabase(destino){
   const cuentas=resultadoClub(await clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"));
   const sesion=window.miJudoSesionReal;
@@ -479,15 +532,21 @@ async function pintarCuentasSupabase(destino){
     ${c.usuario!==sesion.cuenta.usuario&&(esSuper||!c.roles_club.some(r=>r.rol==="superadministrador"))?
       `<button class="text-button" type="button" data-cuenta-real="${i}">Editar acceso</button>`:""}</li>`
   ).join("")}</ul><div data-editar-rol></div></section>`;
+  busquedaAdmin(destino.querySelector("ul"),"Buscar usuario, rol o estado");
   destino.querySelectorAll("[data-cuenta-real]").forEach(b=>b.addEventListener("click",()=>{
     const c=cuentas[b.dataset.cuentaReal];
     const zona=destino.querySelector("[data-editar-rol]");
+    b.closest("li").append(zona);
     zona.innerHTML=`<form class="club-form"><fieldset><legend>${escapeHTML(c.nombre)}</legend>
       ${Object.entries(rolesClub).filter(([rol])=>rol!=="superadministrador"||esSuper).map(([rol,titulo])=>
         `<label><input type="checkbox" name="rol" value="${rol}" ${c.roles_club.some(r=>r.rol===rol)?"checked":""}> ${titulo}</label>`).join("")}
       </fieldset><label><input type="checkbox" name="autorizar" ${c.autorizada?"checked":""}> Autorizar acceso</label>
       <button class="button button-dark">Guardar acceso</button><p role="status"></p></form>`;
     const form=zona.querySelector("form");
+    const cancelar=document.createElement("button");
+    cancelar.type="button";cancelar.className="text-button";cancelar.textContent="Cancelar";
+    cancelar.onclick=()=>{zona.replaceChildren();b.focus();};
+    form.append(cancelar);form.scrollIntoView({block:"nearest"});
     conectarEnvioClub(form,zona.querySelector("[role=status]"),async datos=>{
       resultadoClub(await clienteClub.rpc("mi_judo_cambiar_roles",{
         objetivo:c.usuario,roles_nuevos:new FormData(form).getAll("rol"),autorizar:Boolean(datos.autorizar)
@@ -510,6 +569,14 @@ async function pintarSolicitudesSupabase(destino){
       ${escapeHTML(s.datos.nombre+" "+s.datos.apellidos)} <small>${escapeHTML(estados[s.estado]||s.estado)}</small></button></li>`).join("")}</ul>`:
     "<p>Todavía no hay solicitudes.</p>"}</section><div data-detalle-solicitud></div>`;
   const detalle=destino.querySelector("[data-detalle-solicitud]");
+  if(revisadas.length){
+    const archivo=document.createElement("details");
+    archivo.innerHTML=`<summary>Últimas solicitudes resueltas · ${revisadas.length}</summary><ul class="fichas-list"></ul>`;
+    const lista=destino.querySelector("ul");
+    lista.after(archivo);
+    archivo.querySelector("ul").append(...Array.from(lista.children).slice(pendientes.length));
+    if(!pendientes.length)lista.remove();
+  }
   const etiquetas={
     nombre:"Nombre",apellidos:"Apellidos",nacimiento:"Fecha de nacimiento",tipo_documento:"Tipo de documento",
     documento:"Número de documento",telefono:"Teléfono",correo_contacto:"Correo de contacto",grado:"Grado declarado",
@@ -528,6 +595,11 @@ async function pintarSolicitudesSupabase(destino){
         <label>Decisión<select name="decision" required><option value="">Selecciona una decisión</option>
           <option value="aprobar">Aprobar y crear ficha</option><option value="rechazar">Rechazar solicitud</option></select></label>
         <button class="button button-dark">Guardar decisión</button><p role="status"></p></form>`:""}</section>`;
+    b.closest("li").append(detalle);
+    const cerrar=document.createElement("button");
+    cerrar.className="text-button";cerrar.textContent="Cerrar ficha";
+    cerrar.onclick=()=>{detalle.replaceChildren();b.focus();};
+    detalle.prepend(cerrar);cerrar.focus();
     const form=detalle.querySelector("form");
     conectarEnvioClub(form,detalle.querySelector("[role=status]"),async datos=>{
       resultadoClub(await clienteClub.rpc("mi_judo_revisar_alta",{
@@ -540,7 +612,7 @@ async function pintarSolicitudesSupabase(destino){
   }));
 }
 
-async function pintarVinculosSupabase(destino){
+async function pintarVinculosSupabase(destino,seleccion=""){
   const [alumnos,cuentas,vinculos,familiares]=await Promise.all([
     clienteClub.from("alumnos_club").select("id,nombre,apellidos").order("apellidos"),
     clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"),
@@ -567,6 +639,9 @@ async function pintarVinculosSupabase(destino){
       <span>${escapeHTML(a?a.nombre+" "+a.apellidos:"Alumno")}</span>
       <button class="text-button" type="button" data-quitar-vinculo="${i}">Desvincular</button></li>`;}).join("")}</ul>`:"<p>Todavía no hay vínculos.</p>"}</section>`;
   const aviso=destino.querySelector("[role=status]");
+  busquedaAdmin(destino.querySelector("ul"),"Buscar familiar o alumno");
+  const alumno=destino.querySelector("[data-nuevo-vinculo] [name=alumno]");
+  if(alumno&&seleccion)alumno.value=seleccion;
   const guardar=async (v,vincular)=>{
     resultadoClub(await clienteClub.rpc("mi_judo_vincular_familiar",{
       ficha:v.alumno,cuenta_familiar:v.familiar,vincular
@@ -574,18 +649,20 @@ async function pintarVinculosSupabase(destino){
   };
   conectarEnvioClub(destino.querySelector("[data-autorizar-familiar]"),aviso,async datos=>{
     resultadoClub(await clienteClub.rpc("mi_judo_autorizar_familiar",datos));
-  },()=>pintarVinculosSupabase(destino));
+  },()=>pintarVinculosSupabase(destino,seleccion));
   conectarEnvioClub(destino.querySelector("[data-nuevo-vinculo]"),aviso,v=>{
     if(vinculos.some(x=>x.alumno===v.alumno&&x.familiar===v.familiar))throw Error("Este vínculo ya existe.");
     const a=nombreAlumno(v.alumno);
     if(!confirm("¿Dar acceso a "+familiares.find(x=>x.usuario===v.familiar).nombre+" a la ficha de "+a.nombre+" "+a.apellidos+"?"))throw Error("Vinculación cancelada.");
     return guardar(v,true);
-  },()=>pintarVinculosSupabase(destino));
+  },()=>pintarVinculosSupabase(destino,seleccion));
   destino.querySelectorAll("[data-quitar-vinculo]").forEach(b=>b.addEventListener("click",async()=>{
+    const v=vinculos[b.dataset.quitarVinculo],a=nombreAlumno(v.alumno);
+    if(!confirm("¿Retirar el acceso de "+(cuentas.find(c=>c.usuario===v.familiar)?.nombre||"este familiar")+" a la ficha de "+(a?a.nombre+" "+a.apellidos:"este alumno")+"?"))return;
     b.disabled=true;
     try {
       await guardar(vinculos[b.dataset.quitarVinculo],false);
-      await pintarVinculosSupabase(destino);
+      await pintarVinculosSupabase(destino,seleccion);
     } catch(error){
       aviso.textContent=mensajeClub(error);
       b.disabled=false;
@@ -597,7 +674,7 @@ function iniciarContenidosSupabase(destino){
     <p>Los cambios publicados estarán disponibles para los miembros en la próxima apertura o recarga de Mi Judo.</p>
     <div class="ficha-controls"><button type="button" class="button button-dark" data-editar-catalogo-real="tecnicas">Editar técnicas</button>
     <button type="button" class="button button-dark" data-editar-catalogo-real="conceptos">Editar Kihon</button></div></section>
-    ${panelFilosofiaClub()}${panelCitasClub()}<p id="aviso-gestion" role="status"></p>`;
+    <details class="sc-box"><summary>Filosofía</summary>${panelFilosofiaClub()}</details><details class="sc-box"><summary>Citas de inicio</summary>${panelCitasClub()}</details><p id="aviso-gestion" role="status"></p>`;
   destino.querySelectorAll("[data-editar-catalogo-real]").forEach(b=>b.addEventListener("click",()=>{
     edicionClubActiva=true;
     mostrar(b.dataset.editarCatalogoReal);
@@ -617,13 +694,14 @@ async function listarProfesoresSupabase(){
   return resultadoClub(await clienteClub.from("roles_club")
     .select("usuario,cuentas_club!inner(nombre,autorizada)").eq("rol","profesor").eq("cuentas_club.autorizada",true));
 }
-async function pintarProfesoresSupabase(destino){
+async function pintarProfesoresSupabase(destino,busqueda=""){
   const [profesores,alumnos]=await Promise.all([
     listarProfesoresSupabase(),
     clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor").order("apellidos").then(resultadoClub)
   ]);
   const grupos=[...profesores.map(p=>[p.usuario,p.cuentas_club.nombre]),["","Sin profesor activo"]];
   destino.innerHTML=`<section class="catalog-card"><h2>Profesores y asignaciones</h2>
+    <input class="catalog-input" type="search" data-buscar-asignacion aria-label="Buscar alumno o profesor" placeholder="Buscar alumno o profesor">
     ${grupos.map(([id,nombre])=>{
       const fichas=id?alumnos.filter(a=>a.profesor===id):alumnos.filter(a=>!profesores.some(p=>p.usuario===a.profesor));
       return `<details ${id?"":"open"}><summary>${escapeHTML(nombre)} · ${fichas.length} alumnos</summary>
@@ -636,9 +714,22 @@ async function pintarProfesoresSupabase(destino){
     }).join("")}
     <p role="status"></p></section>`;
   const aviso=destino.querySelector("[role=status]");
+  const buscador=destino.querySelector("[data-buscar-asignacion]");
+  buscador.value=busqueda;
+  buscador.oninput=()=>{
+    const q=normalizar(buscador.value);
+    for(const grupo of destino.querySelectorAll("details")){
+      const coincide=normalizar(grupo.querySelector("summary").textContent).includes(q);
+      for(const form of grupo.querySelectorAll("form"))form.hidden=!coincide&&!normalizar(form.querySelector("label").firstChild.textContent).includes(q);
+      grupo.hidden=!coincide&&!grupo.querySelector("form:not([hidden])");
+      grupo.open=q?!grupo.hidden:grupo.hasAttribute("data-inicial");
+    }
+  };
+  destino.querySelectorAll("details[open]").forEach(g=>g.dataset.inicial="");
+  buscador.oninput();
   destino.querySelectorAll("[data-asignar]").forEach(form=>conectarEnvioClub(form,aviso,async datos=>{
     resultadoClub(await clienteClub.rpc("mi_judo_asignar_profesor",{ficha:form.dataset.asignar,profesor_asignado:datos.profesor||null}));
-  },()=>pintarProfesoresSupabase(destino)));
+  },()=>pintarProfesoresSupabase(destino,buscador.value)));
 }
 async function pintarInvitacionesSupabase(destino){
   const [invitaciones,alumnos]=await Promise.all([
@@ -657,6 +748,7 @@ async function pintarInvitacionesSupabase(destino){
     ${invitaciones.length?`<ul class="perfil-historial">${invitaciones.map((i,n)=>`<li><strong>${escapeHTML(i.nombre)}</strong>
       <span>${escapeHTML(i.correo)} · ${escapeHTML(rolesClub[i.rol])} · ${escapeHTML(estados[i.estado==="enviada"&&Date.parse(i.vence_en)<=Date.now()?"caducada":i.estado]||i.estado)}</span>
       ${i.estado==="enviada"?`<button class="text-button" type="button" data-cancelar-invitacion="${n}">Cancelar invitación</button>`:""}</li>`).join("")}</ul>`:"<p>No hay invitaciones registradas.</p>"}</section>`;
+  busquedaAdmin(destino.querySelector("ul"),"Buscar por nombre, correo o estado");
   const form=destino.querySelector("[data-invitar-club]");
   const {rol,ficha}=form.elements;
   function actualizarFichas(){
@@ -678,6 +770,7 @@ async function pintarInvitacionesSupabase(destino){
     }
   },()=>pintarInvitacionesSupabase(destino));
   destino.querySelectorAll("[data-cancelar-invitacion]").forEach(b=>b.addEventListener("click",async()=>{
+    if(!confirm("¿Cancelar la invitación de "+invitaciones[b.dataset.cancelarInvitacion].nombre+"?"))return;
     b.disabled=true;
     try {
       resultadoClub(await clienteClub.rpc("mi_judo_cancelar_invitacion",{invitacion:invitaciones[b.dataset.cancelarInvitacion].id}));

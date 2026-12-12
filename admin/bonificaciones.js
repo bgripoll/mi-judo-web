@@ -108,7 +108,7 @@ async function beneficiosClub(panel,estado){
     }).join("")||"Añade el primer miembro de la familia."}`;
    cuerpo.querySelector("[data-volver]").onclick=()=>{unidad="";refrescar();};
   }
-  panel.querySelector("[data-periodo]").onchange=e=>{c=cursos.find(t=>t.temporada===+e.target.value);iniciar();refrescar();};
+  panel.querySelector("[data-periodo]").onchange=e=>{estado.curso=e.target.value;c=cursos.find(t=>t.temporada===+e.target.value);iniciar();refrescar();};
   panel.querySelector("[data-dia]").onchange=e=>{if(e.target.value&&e.target.validity.valid){dia=e.target.value;refrescar();}};
   panel.querySelectorAll("[data-bf]").forEach(b=>b.onclick=()=>{individual=b.dataset.bf==="1";refrescar();});
   cuerpo.querySelectorAll("form").forEach(form=>{

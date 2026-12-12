@@ -74,7 +74,7 @@ async function cobrosClub(panel,estado,navegar){
    <button data-cb="lista" aria-pressed="${vista==="lista"}">Recibos · ${recibos.length}</button>
    <button data-cb="saldo" aria-pressed="${vista==="saldo"}">Saldos a favor</button></div><div data-cuerpo-cb></div></section>`;
   const zona=panel.querySelector("[data-cuerpo-cb]");
-  panel.querySelector("[data-curso-cb]").onchange=e=>{curso=+e.target.value;seleccion="";cargar();};
+  panel.querySelector("[data-curso-cb]").onchange=e=>{estado.curso=e.target.value;curso=+e.target.value;seleccion="";cargar();};
   panel.querySelectorAll("[data-cb]").forEach(b=>b.onclick=()=>{seleccion="";pintar(b.dataset.cb);});
   async function operar(fn){
    const el=panel.firstElementChild;el.inert=true;
@@ -120,6 +120,7 @@ async function cobrosClub(panel,estado,navegar){
   if(origen)seleccion=origen.alumno?"s"+origen.alumno:"f"+origen.unidad;
   zona.innerHTML=`<form><section class="sc-box">
    ${origen?`<h3>Aplicar saldo · ${numero(origen)}</h3><p>Disponible · ${eur(origen.saldo)}. No crea otro ingreso.</p>`:'<input type="search" name="buscar" placeholder="Buscar socio o familia" aria-label="Buscar socio o familia">'}
+   <p role="status" class="nota31" data-revisar-act hidden></p>
    <label>Socio o unidad familiar<select name="titular" required ${origen?"disabled":""}></select></label>
    <label>Fecha del cobro<input name="dia" type="date" required max="${hoy}" value="${origen?.dia||hoy}" ${origen?"readonly":""}></label>
    ${origen?"":`<label>Persona que paga<input name="pagador" maxlength="160" required></label>
@@ -147,6 +148,9 @@ async function cobrosClub(panel,estado,navegar){
   }
   function pendientes(){
    const ids=seleccion.startsWith("f")?miembros.filter(m=>m.unidad===seleccion.slice(1)&&m.desde<=c.dia.value&&(!m.hasta||m.hasta>=c.dia.value)).map(m=>m.alumno):[seleccion.slice(1)];
+   const aviso=form.querySelector("[data-revisar-act]"),actividad=estado.origen;
+   aviso.hidden=!!origen||!actividad?.actividad||actividad.curso!==curso||seleccion!=="s"+actividad.alumno;
+   if(!aviso.hidden)aviso.textContent="ACT-"+actividad.numero+" · "+actividad.nombre+". El reparto automático empieza por los cargos más antiguos. Revisa el importe asignado a esta actividad antes de confirmar.";
    const lista=cargos.filter(g=>!g.anulado&&ids.includes(g.alumno)&&g.importe>(g.pagado||0)).reverse();
    lineas.innerHTML=lista.length?`<p>Por defecto se cubren primero los más antiguos. Puedes modificar el reparto.</p>
     <button class="text-button" type="button" data-auto>Repartir automáticamente</button>

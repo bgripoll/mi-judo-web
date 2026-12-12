@@ -709,7 +709,6 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .sc-nav button{flex:1;background:none;color:white;min-height:56px;font:inherit;border:0}
 .sc-nav button[aria-current=page]{background:#21514f;border-top:3px solid #f6bd4b}
 .gestion-layout{grid-template-columns:minmax(0,1fr);gap:8px}
-.gestion-menu:not([open]){display:none}
 .gestion-cabecera{display:none}
 .sc-top h2{font-size:18px}
 .sc-box{padding:13px}
@@ -782,3 +781,44 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .act31 :is(button,input,textarea,select){min-width:0;max-width:100%;overflow-wrap:anywhere}
 .act31 textarea{min-height:80px}
 .act31 h3:first-letter{text-transform:uppercase}
+/* Administración · navegación y contexto */
+body[data-espacio-club=admin].en-gestion #page-explorar:has(.gestion-layout)>.study-head{display:none}
+.gestion-layout>div,.gestion-layout>aside{min-width:0}
+.gestion-layout [hidden]{display:none!important}
+.gestion-layout [data-lateral]{position:sticky;top:76px;max-height:calc(100dvh - 92px);overflow:auto;overscroll-behavior:contain}
+[data-lateral] [data-cerrar-menu]{display:none}
+.gestion-menu nav{display:grid;grid-template-columns:1fr;gap:14px}
+.gestion-menu nav h2{color:#587080;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+.gestion-menu .sc-top{margin:0 0 8px}
+.gestion-menu button{line-height:1.3;padding:8px;overflow-wrap:anywhere}
+.gestion-menu button:hover,.fila31:hover,.sc-socio:hover{background:#edf6f3}
+.gestion-menu input{width:100%;min-width:0}
+.menu31{border:0;border-radius:20px 20px 0 0;background:white;max-height:88dvh;max-width:none;width:100%;padding:0;margin:auto auto 0;color:#142c3e;overscroll-behavior:contain}
+.menu31::backdrop{background:#0b2132a6}
+.menu31 .gestion-menu{padding:16px 16px calc(16px + env(safe-area-inset-bottom));border:0}
+.menu31 .sc-top{position:sticky;top:0;background:white;z-index:1}
+.menu31 nav>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.menu31 h2{grid-column:1/-1}
+.menu31 nav button{background:#f0f5f7;border-radius:9px;font-size:14px}
+.menu31 nav button[aria-current=page]{background:#126455;color:white}
+body:has(.menu31[open]){overflow:hidden}
+.rapidas31{display:flex;gap:6px;margin:12px 0}
+.rapidas31 button{flex:1;justify-content:center;text-align:center;border:1px solid #cfe2df;border-radius:10px;min-height:44px;background:#e6f4f0;color:#07584a;font-size:14px;line-height:1.2;font-weight:650;padding:7px}
+.rapidas31 b{display:none}
+.chip31{font:inherit;font-size:.9rem;padding:8px;background:#e4f3ef;border:0;border-radius:9px;color:#07584a;margin:6px 5px 0 0;min-height:38px}
+.gestion-layout :is(button,input,select,textarea,summary){scroll-margin-block:85px 95px}
+.gestion-layout button{cursor:pointer}
+.gestion-layout .sc-curso h3{margin:0}
+.gestion-layout .sc-curso .sc-grid button{padding:12px}
+.gestion-layout [data-retorno] button{min-height:44px}
+@media(min-width:950px){.sc-curso .sc-grid,[data-cifras]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){
+.gestion-layout [data-lateral]{display:none}
+.sc-nav button{font-size:clamp(12px,3.55vw,15px);padding:4px 1px}
+.gestion-layout .sc-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.menu31 .sc-top button{width:auto;text-align:right}
+.gestion-layout .perfil-historial [data-editar-rol]{grid-column:1/-1;width:100%}
+.gestion-layout .perfil-historial [data-editar-rol]:empty{display:none}
+.gestion-layout [data-detalle-solicitud] button.text-button{width:auto}
+.gestion-layout .nota31{padding:12px;border-left:4px solid #bd790b;background:#fff3d4;color:#62430a;border-radius:8px}

@@ -43,7 +43,7 @@ async function cuotasClub(panel,estado,navegar){
    <div class="sc-tabs">${[["generar","Generar cuotas"],["clases","Clases"],["expediente","Expediente"]].map(([k,t])=>`<button data-cq="${k}" aria-pressed="${vista===k}">${t}</button>`).join("")}</div>
    <p role="status">${esc(aviso)}</p><div data-cq-body></div></section>`;
   const zona=panel.querySelector("[data-cq-body]"),inputFecha=panel.querySelector("[data-dia]");
-  panel.querySelector("[data-periodo]").onchange=e=>{curso=tarifas.find(t=>t.temporada===+e.target.value);fechaInicial();cargar();};
+  panel.querySelector("[data-periodo]").onchange=e=>{estado.curso=e.target.value;curso=tarifas.find(t=>t.temporada===+e.target.value);fechaInicial();cargar();};
   panel.querySelector("[data-socio-cuota]").onchange=e=>{ficha=e.target.value;pintar();};
   inputFecha.onchange=()=>{if(inputFecha.reportValidity()){dia=inputFecha.value;pintar();}};
   inputFecha.oninput=()=>zona.querySelector("[data-plan]")?.replaceChildren();

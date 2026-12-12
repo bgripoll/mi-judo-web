@@ -57,7 +57,7 @@ async function actividadesClub(panel,estado,navegar){
  function participante(i,e){
   const cargo=i.importe!=null,activa=e.estado!=="Cancelada";
   return `<details><summary>${esc(socio(i.alumno))} · ${esc(i.medalla||i.categoria||"Inscripción")}</summary>
-  ${cargo?`<p>Cargo ${eur(i.importe)} · Pendiente ${eur(i.importe-i.pagado)}</p>`+btn("cobros","Ir a cobros"):e.tarifa&&activa?btn("simular","Calcular derechos",i.alumno):""}
+  ${cargo?`<p>Cargo ${eur(i.importe)} · Pendiente ${eur(i.importe-i.pagado)}</p>`+(i.importe>i.pagado?btn("cobros","Ir a cobros",i.alumno):"<strong>Sin saldo pendiente</strong>"):e.tarifa&&activa?btn("simular","Calcular derechos",i.alumno):""}
   ${e.estado==="Celebrada"?`<form data-form="resultado"><input type="hidden" name="alumno" value="${i.alumno}">
   <label>Categoría<input name="categoria" maxlength="80" value="${esc(i.categoria)}"></label>
   <label>Puesto<input type="number" min="1" max="9999" name="puesto" value="${esc(i.puesto)}"></label>
@@ -85,11 +85,19 @@ async function actividadesClub(panel,estado,navegar){
   <p role="status">${esc(aviso)}</p>${vista==="agenda"?agenda():vista==="palmares"?palmares():vista==="ficha"?ficha(e):editar(e||{})}</section>`;
  }
  let anterior="agenda",previo=curso;
+ if(estado.abrirEvento){
+  id=estado.abrirEvento;delete estado.abrirEvento;
+  if(evento()){curso=evento().temporada;vista="ficha";}else id=null;
+ }
  panel.onchange=ev=>{
   const x=ev.target;
-  if(x.name==="inicio")x.form.elements.fin.value=x.value;
+  if(x.name==="inicio"){
+   const fin=x.form.elements.fin;
+   if(fin.value===x.defaultValue||fin.value<x.value)fin.value=x.value;
+   fin.min=x.value;
+  }
   if(!x.dataset.f)return;
-  if(x.dataset.f==="curso"){curso=+x.value;mes="";}
+  if(x.dataset.f==="curso"){curso=+x.value;if(curso)estado.curso=String(curso);mes="";}
   if(x.dataset.f==="tipo")tipo=x.value;
   if(x.dataset.f==="persona")persona=x.value;
   if(x.dataset.f==="mes")mes=x.value;
@@ -110,7 +118,7 @@ async function actividadesClub(panel,estado,navegar){
     if(vista==="editar"&&id)vista="ficha";
     else{vista=anterior;curso=previo;id=null;}
    }else if(k==="editar"&&!f)vista="editar";
-   else if(k==="cobros"){estado.curso=curso;return navegar("cobros");}
+   else if(k==="cobros"){estado.curso=String(curso);estado.cobrar=v;estado.origen={nombre:e.nombre,actividad:e.id,numero:e.numero,alumno:v,curso:e.temporada};return navegar("cobros");}
    else if(k==="descargar"){
     const r=await llamar(k,{archivo:v}),ext={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png"}[r.tipo];
     return documentosTes.bajar(Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0)),r.tipo,"ACT-"+e.numero+"-"+v+"."+ext);
