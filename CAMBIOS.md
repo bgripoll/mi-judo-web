@@ -1,3 +1,10 @@
+# Mi Judo 2.29.0 · Tesorería
+
+- Cuentas de caja y banco, cobros integrados una vez por recibo, saldo global y resultado por temporada.
+- Ingresos extraordinarios, gastos con justificantes privados, traspasos, arqueos y anulaciones motivadas.
+- Pagos federativos agrupados por licencias con control de duplicados. Acceso administrativo.
+- Pruebas locales con PGlite y navegador con servicios simulados. Pendiente de comprobación en producción.
+
 # Mi Judo 2.28.0 · Cobros y recibos
 
 Desde 2.27.0 ejecutar 20261212001300_cobros.sql antes de actualizar la web. Cobros individuales y familiares, anticipos, aplicaciones, justificantes privados, recibos PDF y anulación con motivo. Los pagos anteriores externos no se importan. La entrega incorpora pdf-lib 1.17.1 con su licencia.

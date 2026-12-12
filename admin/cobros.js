@@ -8,19 +8,8 @@ async function cobrosClub(panel,estado,navegar){
  const medios={efectivo:"Efectivo",transferencia:"Transferencia",bizum:"Bizum"};
  const numero=r=>"JG-"+String(r.numero).padStart(6,"0");
  const dinero=i=>Math.round(Number(i.value)*100);
- const bajar=(bytes,tipo,nombre)=>{
-  const url=URL.createObjectURL(new Blob([bytes],{type:tipo}));
-  const link=document.createElement("a");link.href=url;link.download=nombre;link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
- };
- async function archivo(f){
-  if(!f?.size)return null;
-  if(f.size>2097152)throw Error("El justificante supera 2 MiB.");
-  const base64=await new Promise((ok,fallo)=>{
-   const lector=new FileReader();lector.onload=()=>ok(lector.result.split(",")[1]);lector.onerror=()=>fallo(Error("No se pudo leer el archivo."));lector.readAsDataURL(f);
-  });
-  return {tipo:f.type,base64};
- }
+ const {bajar,archivo}=documentosTes;
+ const destinos=resultadoClub(await clienteClub.rpc("mi_judo_cuentas_tes"));
  async function pdf(r){
   if(!window.PDFLib)await cargarScriptClub("vendor/pdf-lib-1.17.1.min.js");
   const {PDFDocument,StandardFonts,rgb}=window.PDFLib;
@@ -135,7 +124,7 @@ async function cobrosClub(panel,estado,navegar){
    <label>Fecha del cobro<input name="dia" type="date" required max="${hoy}" value="${origen?.dia||hoy}" ${origen?"readonly":""}></label>
    ${origen?"":`<label>Persona que paga<input name="pagador" maxlength="160" required></label>
    <label>Medio<select name="medio">${Object.entries(medios).map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></label>
-   <label>Caja o cuenta de destino<input name="destino" maxlength="100" required placeholder="Nombre de la caja o cuenta"></label>
+   <label>Caja o cuenta de destino<input name="destino" maxlength="100" required list="destinos-tes" placeholder="Elige o escribe una cuenta"><datalist id="destinos-tes">${destinos.map(t=>`<option value="${esc(t.nombre)}"></option>`).join("")}</datalist><small>Un nombre nuevo creará una cuenta pendiente de revisión.</small></label>
    <label>Importe recibido (€)<input type="number" step="0.01" min="0.01" max="9999999.99" inputmode="decimal" name="importe" required></label>`}
    </section><section class="sc-box"><h3>Reparto entre cargos</h3><div data-lineas></div>
    <p data-totales></p></section>

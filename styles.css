@@ -751,3 +751,9 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .cb [data-totales]{padding:14px;background:#e6f4f0;border-radius:12px;font-weight:bold}
 .cb [data-guardar-cobro]{width:100%;margin-bottom:26px}
 .cb button:disabled{opacity:.55}
+.tes .sc-grid>div{padding:10px;background:#edf5f5;border-radius:10px;overflow-wrap:anywhere;min-width:0}
+.tes .sc-grid strong{font-size:clamp(15px,4vw,23px)}
+.tes .sc-tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+.tes .tes-check{display:flex!important;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #dfe7ed}
+.tes .tes-check input{width:20px;flex-shrink:0;height:20px}
+.tes output{font-size:21px;font-weight:bold}
