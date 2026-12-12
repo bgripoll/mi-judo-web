@@ -1,3 +1,9 @@
+# Mi Judo 2.30.0 · Informes y cierre
+
+- Resultado por temporada o año natural y desglose de cobros por concepto.
+- Pendientes por socio con filtro, PDF de asamblea y exportaciones XML para Excel.
+- Cierre y reapertura con motivo, autor, fecha y control de revisión en la base de datos.
+
 # Mi Judo 2.29.0 · Tesorería
 
 - Cuentas de caja y banco, cobros integrados una vez por recibo, saldo global y resultado por temporada.

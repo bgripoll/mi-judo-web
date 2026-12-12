@@ -130,6 +130,7 @@ function panelGestionSupabase(){
       <button class="text-button" type="button" data-gestion-real="cuotas">Clases y cuotas</button>
       <button class="text-button" type="button" data-gestion-real="cobros">Cobros y recibos</button>
       <button class="text-button" type="button" data-gestion-real="tesoreria">Tesorería y cuentas</button>
+      <button class="text-button" type="button" data-gestion-real="informes">Informes y cierre</button>
     </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
     <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>
     </nav></details><nav class="sc-nav"><button data-gestion-real="inicio">Inicio</button><button data-gestion-real="alumnos">Socios</button><button data-mas-club>Más ▴</button></nav><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
@@ -165,6 +166,7 @@ async function iniciarGestionSupabase(){
       else if(apartado==="cuotas"&&admin)await cuotasClub(panel,estado,cargar);
       else if(apartado==="cobros"&&admin)await cobrosClub(panel,estado,cargar);
       else if(apartado==="tesoreria"&&admin)await tesoreriaClub(panel,estado,cargar);
+      else if(apartado==="informes"&&admin)await informesClub(panel,estado);
       else if(apartado==="avisos"&&admin)await gestionarAvisos(panel);
       else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(panel);
       else if(apartado==="historial"&&admin)await pintarHistorialSupabase(panel);

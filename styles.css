@@ -757,3 +757,13 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .tes .tes-check{display:flex!important;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #dfe7ed}
 .tes .tes-check input{width:20px;flex-shrink:0;height:20px}
 .tes output{font-size:21px;font-weight:bold}
+.inf30 .sum30{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sum30 div{background:#edf4f6;color:#173547;padding:12px;border-radius:12px}
+.sum30 strong{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.inf30 details{padding:14px 0;border-top:1px solid #ccd7df;margin-top:14px}
+.inf30 summary{cursor:pointer;font-weight:700}
+.scroll30{overflow:auto;max-height:55vh}
+.scroll30 table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}
+.scroll30 td,.scroll30 th{padding:10px 6px;border-bottom:1px solid #dae3e9}
+.scroll30 th{position:sticky;top:0;background:#eff4f7;color:#173547}
+.scroll30 .din30{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
