@@ -1,50 +1,12 @@
 "use strict";
 
-const rolesGestionDisponibles = sesionClub()?.roles.includes("superadministrador")
-  ? ["administrador","superadministrador"] : ["administrador"];
-let modoGestion = window.miJudoSesionReal?.roles.includes("superadministrador")?"superadministrador":rolesGestionDisponibles.at(-1);
-const puedeEditarContenidoClub=()=>window.miJudoSesionReal?puedeAdministrarSupabase():puedeGestionarClub();
-function puedeGestionarCuenta(cuenta){
-  return modoGestion==="superadministrador" || !cuenta.roles.includes("superadministrador");
-}
-function guardarCuentaClub(id, roles, autorizada){
-  const cuentas=cuentasClub();
-  const cuenta=cuentas.find(item=>item.id===id);
-  if(!tieneRolClub(modoGestion) || !cuenta || !puedeGestionarCuenta(cuenta) || !roles.length ||
-     roles.some(rol=>!Object.hasOwn(rolesClub,rol)) ||
-     (modoGestion!=="superadministrador" && roles.includes("superadministrador"))){
-    throw Error("Esta asignación de roles no está disponible en este modo.");
-  }
-  const actualizadas=cuentas.map(item=>item.id===id?{...item,roles,autorizada}:item);
-  if(!actualizadas.some(item=>item.autorizada&&item.roles.includes("superadministrador"))){
-    throw Error("Debe quedar al menos un superadministrador autorizado.");
-  }
-  localStorage.setItem(claveCuentasClub,JSON.stringify(actualizadas));
-  registrarActividadClub("Accesos",cuenta.nombre,{roles:cuenta.roles,autorizada:cuenta.autorizada},{roles,autorizada});
-}
+const modoGestion=window.miJudoSesionReal.roles.includes("superadministrador")?"superadministrador":"administrador";
+const puedeEditarContenidoClub=()=>puedeAdministrarSupabase();
 function opcionesEditorClub(){
   return bibliotecaFilosofia.flatMap((bloque,i)=>bloque.lecturas.flatMap(([nombre,texto,parrafos],j)=>[
     {id:i+":"+j,nombre:nombre+" · Síntesis",texto},
     {id:i+":"+j+":lectura",nombre:nombre+" · Lectura",texto:parrafos.join("\n\n")}
   ]));
-}
-function panelCuentasClub(soloSuper=false){
-  const cuentasVisibles=cuentasClub().filter(cuenta=>!soloSuper||cuenta.roles.includes("superadministrador"));
-  return `  <section class="catalog-card">
-    <h2>Cuentas del club</h2>
-    <p>Selecciona una cuenta para autorizar su acceso y asignarle uno o varios roles.</p>
-    <form id="form-cuenta-club" class="club-form">
-      <label>Cuenta<select name="cuenta">${cuentasVisibles.map(cuenta=>
-        `<option value="${escapeHTML(cuenta.id)}">${escapeHTML(cuenta.nombre)}${puedeGestionarCuenta(cuenta)?"":" · protegida"}</option>`
-      ).join("")}</select></label>
-      <fieldset><legend>Roles</legend>${Object.entries(rolesClub).map(([id,rol])=>
-        `<label><input type="checkbox" name="rol" value="${id}"> ${rol}</label>`
-      ).join("")}</fieldset>
-      <label><input type="checkbox" name="autorizada"> Acceso autorizado</label>
-      <button type="submit" class="button button-dark">Guardar cuenta</button>
-    </form>
-  </section>
-`;
 }
 function panelFilosofiaClub(){
   return `  <section class="catalog-card">
@@ -75,33 +37,6 @@ function panelCitasClub(){
   </section>
 `;
 }
-function iniciarCuentasClub(aviso){
-  const cuentaForm=document.getElementById("form-cuenta-club");
-  const roles=[...cuentaForm.querySelectorAll("[name=rol]")];
-  const datosCuenta=()=>cuentasClub().find(cuenta=>cuenta.id===cuentaForm.elements.cuenta.value);
-  const pintarCuenta=()=>{
-    const cuenta=datosCuenta();
-    const editable=puedeGestionarCuenta(cuenta);
-    roles.forEach(campo=>{
-      campo.checked=cuenta.roles.includes(campo.value);
-      campo.disabled=!editable||(campo.value==="superadministrador"&&modoGestion!=="superadministrador");
-    });
-    cuentaForm.elements.autorizada.checked=cuenta.autorizada;
-    cuentaForm.elements.autorizada.disabled=!editable;
-    cuentaForm.querySelector("button").disabled=!editable;
-  };
-  cuentaForm.elements.cuenta.addEventListener("change",pintarCuenta);
-  cuentaForm.addEventListener("submit",evento=>{
-    evento.preventDefault();
-    try {
-      guardarCuentaClub(datosCuenta().id,roles.filter(campo=>campo.checked).map(campo=>campo.value),cuentaForm.elements.autorizada.checked);
-      aviso.textContent="Cuenta de ejemplo actualizada.";
-    } catch(error) {
-      aviso.textContent=error.message;
-    }
-  });
-  pintarCuenta();
-}
 function iniciarFilosofiaClub(aviso){
   const contenidoForm=document.getElementById("form-contenido-club");
   const {tipo,entrada,texto}=contenidoForm.elements;
@@ -121,7 +56,6 @@ function iniciarFilosofiaClub(aviso){
     try {
       const anterior=leerContenidoClub(tipo.value,entrada.value);
       await guardarContenidoClub(tipo.value,entrada.value,valor,revision);
-      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos","Filosofía: "+entrada.selectedOptions[0].textContent,anterior,valor);
       pintarTexto();
       aviso.textContent=valor===null?"Texto original restaurado.":"Cambio guardado. Ya puedes consultarlo en Mi estudio.";
     } catch(error) {
@@ -204,7 +138,6 @@ function editarFichaClub(indice){
     try {
       const anterior=cambiosFichaClub(tipo,id);
       await guardarContenidoClub(tipo,id,valor,revision);
-      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos",item.name,anterior,valor);
       abrirFicha(indice);
     } catch(error) {
       aviso.textContent=error.message||"El navegador no ha podido guardar la ficha.";
@@ -264,9 +197,7 @@ function iniciarGestorCitas(aviso){
       const citas=citasDelClub();
       const cita={id:idCita??"club-"+Date.now(),texto:texto.value.trim(),autor:autor.value.trim(),fuente:enlace,activa:activa.checked};
       const actualizadas=idCita?citas.map(item=>item.id===idCita?cita:item):[...citas,cita];
-      if(window.miJudoSesionReal)await publicarContenidoCompartido("citas","lista",actualizadas,revision);
-      else localStorage.setItem("mi-judo-citas-demo-v1",JSON.stringify(actualizadas));
-      if(!window.miJudoSesionReal)registrarActividadClub("Contenidos","Cita · "+cita.autor,citas.find(item=>item.id===idCita)||null,cita);
+      await publicarContenidoCompartido("citas","lista",actualizadas,revision);
       formulario.hidden=true;
       pintar();
       document.getElementById("nueva-cita-club").focus();

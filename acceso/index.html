@@ -2,20 +2,21 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iniciar sesión · Mi Judo</title>
-  <link rel="stylesheet" href="../styles.css">
-  <link rel="stylesheet" href="acceso.css">
+  <link rel="stylesheet" href="../styles.css?v=2.20.0">
+  <link rel="stylesheet" href="acceso.css?v=2.20.0">
   <script src="../vendor/supabase-2.120.0.js" defer></script>
-  <script src="supabase-club.js?v=2.3.0" defer></script>
-  <script src="login-supabase.js?v=2.3.0" defer></script>
+  <script src="supabase-club.js?v=2.20.0" defer></script>
+  <script src="login-supabase.js?v=2.20.0" defer></script>
 </head>
 <body class="pagina-acceso">
   <main class="acceso-contenedor">
     <div class="brand"><img class="club-logo" src="../logo-ju-goka.webp" width="46" height="46" alt=""><span><strong>MI JUDO</strong><small>Club de Judo Ju-Goka</small></span></div>
     <section class="catalog-card" aria-labelledby="titulo-acceso">
       <h1 id="titulo-acceso">Iniciar sesión</h1>
-      <p class="perfil-demo" id="nota-demo">Entra con la cuenta autorizada por el club.</p>
+      <p class="perfil-demo" id="nota-acceso">Entra con la cuenta autorizada por el club.</p>
       <form class="club-form" id="form-acceso-club" aria-describedby="nota-demo">
         <label>Correo electrónico<input name="email" type="email" class="catalog-input" autocomplete="username" required></label>
         <label>Contraseña<input name="clave" type="password" class="catalog-input" autocomplete="current-password" required></label>

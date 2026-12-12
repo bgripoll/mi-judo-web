@@ -9,13 +9,45 @@ const panelAlumno={
   },
   grados:null,profesor:null,
   async cargar(){
-    const ficha=window.miJudoSesionReal.ficha.id;
-    const [historial,detalles]=await Promise.allSettled([
-      clienteClub.from("grados_aprobados").select("grado,fecha").eq("alumno",ficha).order("fecha",{ascending:false}),
-      clienteClub.rpc("mi_judo_detalles_ficha",{ficha})
-    ]);
-    this.grados=historial.value?.data??null;
-    this.profesor=detalles.value?.data?.profesor||null;
+    try{
+      const {data,error}=await clienteClub.rpc("mi_judo_inicio_alumno");
+      if(error||!Array.isArray(data?.grados))throw Error();
+      this.grados=data.grados;
+      this.profesor=data.profesor;
+      this.resumen=data;
+    }catch{this.resumen=null;}
+  },
+  async actualizarInicio(){
+    const zona=document.querySelector("[data-inicio-club]");
+    if(!zona||this.consultando===zona)return;
+    this.consultando=zona;
+    if(this.resumen===undefined)await this.cargar();
+    this.consultando=null;
+    const datos=this.resumen;
+    this.resumen=undefined;
+    if(!zona.isConnected)return;
+    if(!datos){
+      zona.innerHTML='<button class="text-button" data-reintentar-inicio>No se pudo actualizar Inicio. Reintentar</button><button class="al-enlace" data-seccion="avisos">Avisos del club</button><button class="al-enlace" data-seccion="examenes">Mis exámenes</button><button class="al-enlace" data-seccion="tareas">Mis tareas</button>';
+      zona.querySelector("[data-reintentar-inicio]").onclick=()=>this.actualizarInicio();
+      return;
+    }
+    const nivel=this.aprobado();
+    const grado=nivel<0?"Cinturón blanco":this.nombre(grados[nivel]);
+    estudio.querySelector(".al-saludo p").textContent=grado+(datos.profesor?" · Prof. "+datos.profesor:"");
+    const {aviso,avisos,tarea,tareas,citas}=datos;
+    const hoy=hoyCitasExamen();
+    const cita=citas.filter(c=>c.estado==="citado").sort((a,b)=>Number(a.fecha<hoy)-Number(b.fecha<hoy)||
+      (a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||"")))[0];
+    const pendiente=citas.find(c=>c.estado==="pendiente");
+    const respuesta=citas.find(c=>c.estado==="rechazado"&&!plan.descartadas?.includes(c.id));
+    const actual=cita||pendiente||respuesta;
+    const linea=cita?cuentaExamen(cita.fecha)+" · "+fechaCitaExamen(cita):pendiente?"Solicitud pendiente":"Respuesta del profesor";
+    zona.innerHTML=`<button class="av-acceso ${aviso?.prioridad||""}" data-seccion="avisos">
+      <span>Avisos del club${aviso?`<small>${aviso.prioridad==="urgente"?"Urgente · ":""}${escapeHTML(aviso.titulo)}</small>`:""}</span>
+      ${avisos?`<b>${avisos} sin leer</b>`:"<span>→</span>"}</button>
+      <button class="al-enlace" data-seccion="examenes"><span>Mis exámenes${actual?" · "+escapeHTML(actual.grado)+"<small>"+escapeHTML(linea)+"</small>":""}</span><b>→</b></button>
+      ${tarea?`<button class="al-enlace" data-tareas-inicio data-seccion="tareas"><span>Mi profesor me recomienda<small>${tareas?escapeHTML(tarea.nombre)+(tarea.fecha?" · "+tareasClub.fecha(tarea.fecha):""):"Ver tareas completadas"}</small></span><b>${tareas||""} →</b></button>`:""}`;
+    zona.classList.toggle("compacto",!aviso&&!actual);
   },
   indice(nombre){
     const clave=g=>normalizar(g).replaceAll(" ","");
@@ -68,8 +100,7 @@ const panelAlumno={
     return `<div class="al-inicio">
       <header class="al-saludo"><h1>Hola, ${escapeHTML(alumno.nombre)}</h1>
         <p>${grado}${this.profesor?" · Prof. "+escapeHTML(this.profesor):""}</p></header>
-      <div data-tablon="inicio"></div>
-      <div data-citas-alumno="inicio"></div>
+      <div data-inicio-club></div>
       <section class="al-meta" style="--grado:${actual.color}">
         <div class="al-fila"><span>Mi objetivo</span><button data-elegir-meta aria-expanded="false">Cambiar</button></div>
         <form hidden data-form-meta><label>Quiero preparar<select class="catalog-input" name="objetivo">${opcionesGrado(ultimo.grado)}</select></label>
@@ -80,7 +111,6 @@ const panelAlumno={
           `<button data-estudiar="${k}">${nombresBloquesGrado[k]} <strong>${avanceBloqueGrado(bloques[k])}</strong></button>`).join("")}</div>
         <button class="al-continuar" data-retomar>Continuar · ${escapeHTML(ultima?.item.category?nombreTecnica(ultima.item):ultima?.item.name||nombresBloquesGrado[ultimo.bloque])} <span>→</span></button>
       </section>
-      <div data-tareas-inicio hidden></div>
       ${tatamiAlumno.acceso()}
       ${panelCitas()}
     </div>`;

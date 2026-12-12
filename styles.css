@@ -665,3 +665,18 @@ button.mp-fila,.mp-nota{cursor:pointer}
 .mx-apto{color:#00604f}.mx-no{color:#99211f}
 .mx-comentario textarea{font:inherit;width:100%;box-sizing:border-box}
 .mx-comentario [role=status]:empty{display:none}
+
+/* Inicio compacto y controles táctiles */
+[data-inicio-club]{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+[data-inicio-club].compacto{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-inicio-club] button{min-width:0;width:100%;font-size:15px;padding:12px;min-height:48px}
+[data-inicio-club] button span{min-width:0;overflow-wrap:anywhere}
+[data-inicio-club] button b{flex:none}
+[data-inicio-club] [data-seccion=tareas],[data-inicio-club] [data-reintentar-inicio]{grid-column:1/-1}
+[data-inicio-club] .av-acceso span:last-child{font-size:21px;color:#91242a}
+.gestion-menu button,.opciones-cuenta-club :is(a,button),.tr-acciones button,.av-linea button{min-height:44px}
+:focus-visible{outline:3px solid #1979af;outline-offset:3px}
+@media(max-width:370px){[data-inicio-club].compacto{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.club-form :is(input,textarea,select),.catalog-input{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+.gestion-menu button[aria-current=page]{background:#e2f5ee;color:#07584a;border-radius:9px}

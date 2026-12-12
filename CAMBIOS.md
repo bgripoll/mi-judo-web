@@ -1,3 +1,13 @@
+# Mi Judo 2.20.0 · Consolidación
+
+Desde 2.19.0 ejecutar 20261212000600_consolidacion.sql y después actualizar toda la web. Retirar acceso/login.js, admin/gestion.js, profesor/profesor.js y profesor/profesor.css de la rama publicada. Las instrucciones completas se incluyen en CONSOLIDACION.md dentro del actualizador.
+
+- Inicio compacto, una consulta para el resumen del alumno y acceso a los datos detallados al abrir cada sección.
+- Comprobación de permisos en tareas para impedir que el profesor actúe sobre su propia ficha. Índices para el acceso por alumno y profesor.
+- Navegación móvil de gestión, tratamiento de respuestas retrasadas y eliminación de la consulta duplicada de solicitudes.
+- Actualización de referencias de versión y caché. Retirada de pantallas de demostración y herramientas antiguas de copia local.
+- Actualizador para PowerShell y Python con simulación, comprobación de archivos y publicación opcional.
+
 # Mi Judo 2.19.0 · Mis exámenes
 
 Desde 2.18.0, ejecutar primero supabase/migrations/20261212000500_mis_examenes.sql en Supabase y subir después todos los archivos de la web. El archivo de supabase/tests se reserva para pruebas locales.

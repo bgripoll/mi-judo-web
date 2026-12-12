@@ -9,7 +9,6 @@ const tablonAlumno={
     const zona=document.querySelector("[data-tablon]");
     if(!zona)return;
     const turno=++this.solicitud;
-    const inicio=zona.dataset.tablon==="inicio";
     try{
       const filas=resultadoClub(await clienteClub.rpc("mi_judo_mis_avisos",marcar?
         {marcar:marcar.id,version_leida:marcar.revision}:{}));
@@ -17,13 +16,6 @@ const tablonAlumno={
       if(!Array.isArray(filas))throw Error();
       const pendientes=filas.filter(a=>!a.leido);
       const n=pendientes.length;
-      const principal=pendientes[0];
-      if(inicio){
-        zona.innerHTML=`<button class="av-acceso ${principal?.prioridad||''}" data-seccion="avisos">
-          <span>Avisos del club${principal?`<small>${principal.prioridad==='urgente'?'Urgente · ':''}${escapeHTML(principal.titulo)}</small>`:''}</span>
-          ${n?`<b>${n} sin leer</b>`:'<span>Ver →</span>'}</button>`;
-        return;
-      }
       const abiertos=new Set([...zona.querySelectorAll("details[open]")].map(d=>d.dataset.id));
       zona.innerHTML=`<div class="av-linea"><strong>${n?n+" sin leer":"Al día"}</strong>
         <button class="text-button" data-actualizar>Actualizar</button></div>`+
@@ -39,11 +31,9 @@ const tablonAlumno={
       });
     }catch{
       if(turno!==this.solicitud)return;
-      zona.innerHTML=inicio?'<button class="av-acceso" data-seccion="avisos">Avisos del club <span>Consultar →</span></button>':
-        '<p role="alert">No se pudo actualizar el tablón.</p><button class="button button-outline">Reintentar</button>';
-      if(!inicio)zona.querySelector("button").onclick=()=>this.cargar();
+      zona.innerHTML='<p role="alert">No se pudo actualizar el tablón.</p><button class="button button-outline">Reintentar</button>';
+      zona.querySelector("button").onclick=()=>this.cargar();
     }
   }
 };
 window.addEventListener("focus",()=>tablonAlumno.cargar());
-setInterval(()=>{if(!document.hidden&&document.querySelector('[data-tablon="inicio"]'))tablonAlumno.cargar();},60000);

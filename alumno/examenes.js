@@ -46,7 +46,7 @@ async function pintarCitasAlumno(zona){
   if(!ficha)return;
   const turno=zona.consulta=(zona.consulta||0)+1;
   const grado=zona.dataset.citasAlumno;
-  const inicio=grado==="inicio",panel=grado==="panel";
+  const panel=grado==="panel";
   zona.hidden=false;
   try{
     const datos=await leerCitasExamen();
@@ -59,11 +59,6 @@ async function pintarCitasAlumno(zona){
     const respuestas=todas.filter(c=>c.estado==="rechazado"&&!plan.descartadas?.includes(c.id));
     const principal=citas[0]||pendiente||respuestas[0];
     const actas=datos.actas||[];
-    if(inicio){
-      const linea=citas.length?cuentaExamen(citas[0].fecha)+" · "+fechaCitaExamen(citas[0]):pendiente?"Solicitud pendiente":respuestas.length?"Respuesta del profesor":"Solicitud, temario y resultados";
-      zona.innerHTML=`<button class="al-enlace" data-seccion="examenes"><span>Mis exámenes${principal?" · "+escapeHTML(principal.grado):""}<small>${escapeHTML(linea)}</small></span><b>→</b></button>`;
-      return;
-    }
     const visible=n=>gradoVisible(panelAlumno.indice(n));
     const objetivo=panel?[zona.dataset.objetivo,principal?.grado,grados[ultimo.grado].nombre].find(visible):grado;
     const indice=panelAlumno.indice(objetivo);

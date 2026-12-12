@@ -3438,131 +3438,6 @@ function conectarNota(id){
   });
 }
 
-function panelCopia(){
-  return `<details class="catalog-card"><summary>Copia de seguridad</summary>
-    <p>El progreso se guarda en este navegador. Exporta una copia para llevarte tus notas, favoritas, aprendizaje, práctica, repaso oral, fallos y mejores notas a otro dispositivo.</p>
-    <div class="ficha-controls"><button class="button button-outline" data-exportar-copia>Exportar copia</button></div>
-    <label for="importar-copia">Importar copia JSON</label>
-    <input class="catalog-input" id="importar-copia" type="file" accept=".json,application/json">
-    <p><small>La importación añade datos. Si ya hay una nota o una valoración para esa ficha, se conserva la de este navegador.</small></p>
-    <p id="estado-copia" role="status"></p></details>`;
-}
-
-function exportarCopia(){
-  const copia={app:"mi-judo",formato:1,mastered:state.mastered,favorites:state.favorites,notes:state.notes,oral,fallos:[...fallos],practica:[...practica],mejoresTests,plan};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(copia,null,2)],{type:"application/json"}));
-  const enlace=document.createElement("a");
-  enlace.href=url;
-  enlace.download="Mi_Judo_copia.json";
-  enlace.click();
-  setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
-
-function guardarImportacion(entradas){
-  const cambios=entradas.map(([id,valor])=>({id,antes:almacenEstudio.getItem(id),despues:JSON.stringify(valor)}));
-  const guardados=[];
-  try {
-    for(const cambio of cambios){
-      almacenEstudio.setItem(cambio.id,cambio.despues);
-      guardados.push(cambio);
-    }
-  } catch(error) {
-    for(const {id,antes} of guardados.reverse()){
-      try {
-        if(antes===null)almacenEstudio.removeItem(id);
-        else almacenEstudio.setItem(id,antes);
-      } catch {}
-    }
-    throw error;
-  }
-}
-
-async function importarCopia(campo){
-  const archivo=campo.files[0];
-  const aviso=document.getElementById("estado-copia");
-  if(!archivo || !aviso)return;
-  try {
-    if(archivo.size>2_000_000)throw Error();
-    const copia=JSON.parse(await archivo.text());
-    if(!copia || copia.app!=="mi-judo" || copia.formato!==1)throw Error();
-    const esMapa=x=>x && typeof x==="object"&&!Array.isArray(x);
-    if(!Array.isArray(copia.mastered)||!Array.isArray(copia.favorites)||!esMapa(copia.notes)||!esMapa(copia.oral))throw Error();
-    const ids=new Set(grados.flatMap((g,i)=>[...g.tecnicas,...g.conceptos].map(item=>clave(item,i))));
-    for(const d of temarioDanes)for(const [id] of d.items)ids.add("dan:"+id);
-    const idsAprendidos=new Set([...ids,...caidas.flatMap(variantesCaida).map(claveCaida)]);
-    const idsOrales=new Set(grados.flatMap((_,i)=>{
-      const g=contenidoRepaso(i);
-      return [
-      ...g.tecnicas.map(item=>"tecnica:"+clave(item,i)),
-        ...g.conceptos.map(item=>"kihon:"+clave(item,i)),
-        ...g.kata.map(item=>"kata:"+clave(item,i))
-      ];
-    }));
-    const aprendidos=new Set([...state.mastered,...copia.mastered.filter(id=>idsAprendidos.has(id))]);
-    if(caidas.flatMap(variantesCaida).every(id=>aprendidos.has(claveCaida(id))))aprendidos.add("ukemis");
-    else aprendidos.delete("ukemis");
-    const favoritas=new Set(grados.flatMap((_,i)=>filasCatalogo(i,"tecnicas").map(({item,grado})=>clave(item,grado))));
-    const notas=Object.fromEntries(Object.entries(copia.notes).filter(([id,val])=>ids.has(id)&&typeof val==="string"&&val.trim()&&val.length<=2_000_000));
-    const estados=Object.fromEntries(Object.entries(copia.oral).filter(([id,val])=>idsOrales.has(id)&&["dominado","pendiente"].includes(val)));
-    const nuevoOral=Object.assign(Object.create(null),estados,oral);
-    const nuevo={...state,mastered:[...aprendidos],favorites:[...new Set([...state.favorites,...copia.favorites.filter(id=>favoritas.has(id))])],notes:{...notas,...state.notes},oral:nuevoOral};
-    const nuevosFallos=new Set(fallos);
-    const nuevaPractica=new Set(practica);
-    const nuevoPlan={...plan,agenda:{...plan.agenda},clase:[...plan.clase]};
-    const nuevasNotas={...mejoresTests};
-    if(Array.isArray(copia.fallos)){
-      const validos=new Set(grados.flatMap((_,grado)=>preguntasTest({grado,bloque:"ambos"},false,true).map(p=>p.id)));
-      for(const id of copia.fallos)if(validos.has(id))nuevosFallos.add(id);
-    }
-    const tareas=new Set(grados.flatMap((_,i)=>tareasPracticas(i).map(t=>t.id)));
-    if(Array.isArray(copia.practica)){
-      for(const id of copia.practica)if(tareas.has(id))nuevaPractica.add(id);
-    }
-    if(esMapa(copia.plan)){
-      if(Array.isArray(copia.plan.clase))nuevoPlan.clase=[...new Set([...plan.clase,...copia.plan.clase.filter(id=>tareas.has(id))])];
-      if(esMapa(copia.plan.agenda)){
-        for(const [id,dato] of Object.entries(copia.plan.agenda)){
-          if(idsOrales.has(id)&&dato&&Number.isInteger(dato.racha)&&dato.racha>=0&&Number.isFinite(dato.fecha)&&!nuevoPlan.agenda[id]){
-            nuevoPlan.agenda[id]={racha:dato.racha,fecha:dato.fecha};
-          }
-        }
-      }
-    }
-    if(esMapa(copia.mejoresTests)){
-      for(const [id,nota] of Object.entries(copia.mejoresTests)){
-        if(/^\d+:(ambos|tecnicas|conceptos|kata)$/.test(id)&&tienePrograma(grados[Number(id.split(":")[0])])&&Number.isInteger(nota)&&nota>=0&&nota<=100)
-          nuevasNotas[id]=Math.max(nuevasNotas[id]||0,nota);
-      }
-    }
-    consolidarFichas(nuevo);
-    guardarImportacion([
-      [storageKey,nuevo],[claveFallos,[...nuevosFallos]],[clavePractica,[...nuevaPractica]],
-      [clavePlan,nuevoPlan],["mi-judo-mejores-tests",nuevasNotas]
-    ]);
-    state=nuevo;
-    oral=nuevoOral;
-    fallos=nuevosFallos;
-    practica=nuevaPractica;
-    plan=nuevoPlan;
-    mejoresTests=nuevasNotas;
-    if(vista.pagina==="inicio"){
-      mostrar("inicio");
-      const resultado=document.getElementById("estado-copia");
-      resultado.closest("details").open=true;
-      resultado.textContent="Copia importada.";
-    }
-  } catch {
-    aviso.textContent="No se ha podido importar. Comprueba que sea una copia válida de Mi Judo y que el navegador permita guardar los datos.";
-  } finally { campo.value=""; }
-}
-
-estudio.addEventListener("click",event=>{
-  if(event.target.closest("[data-exportar-copia]"))exportarCopia();
-});
-estudio.addEventListener("change",event=>{
-  if(event.target.id==="importar-copia")importarCopia(event.target);
-});
-
 const comparaciones = [
   ["Ko-Uchi-Gari","O-Uchi-Gari","Las dos son siegas interiores. La primera actúa con un recorrido corto sobre el pie de apoyo. La segunda tiene un recorrido más amplio y siega la otra pierna desde dentro.",
     "Busca qué apoyo pierde uke y compara el recorrido de la pierna de tori."],
@@ -4158,72 +4033,10 @@ function panelGrado(grado,seleccion){
 function avanceBloqueGrado(entradas){
   return entradas.filter(({item,grado})=>state.mastered.includes(clave(item,grado))).length+" / "+entradas.length;
 }
-const profesoresClubEjemplo = [
-  {id:"profesor-ejemplo-1",nombre:"Daniel López Ruiz"},
-  {id:"profesora-ejemplo-2",nombre:"Inés Martín Vega"}
-];
-const perfilEjemplo = {
-  id: "alumno-ejemplo",
-  profesorId: "profesor-ejemplo-1",
-  nombre: "Álex",
-  apellidos: "García Martín",
-  fechaNacimiento: "2013-04-15",
-  documento: {tipo:"DNI",numero:"00000000X"},
-  contacto: {telefono:"—",email:"alex@example.invalid"},
-  responsable: {nombre:"Mar García Martín",relacion:"Tutora",telefono:"—",email:"tutora@example.invalid"},
-  grados: [
-    {grado:"Amarillo",fecha:"2025-06-20",origen:"Aprobado en el club"},
-    {grado:"Naranja",fecha:"2026-06-19",origen:"Aprobado en el club"}
-  ],
-  temporadas: [
-    {temporada:"2024/25",federacion:"Federación de ejemplo",licencia:"DEMO-2425",estado:"Confirmada"},
-    {temporada:"2025/26",federacion:"Federación de ejemplo",licencia:"DEMO-2526",estado:"Confirmada"},
-    {temporada:"2026/27",federacion:"Federación de ejemplo",licencia:null,estado:"Pendiente"}
-  ]
-};
-
-const fechaPerfil = new Intl.DateTimeFormat("es-ES",{dateStyle:"long",timeZone:"UTC"});
 function listaDatosPerfil(datos){
   return `<dl class="perfil-datos">${datos.map(([etiqueta,valor])=>
     `<div><dt>${escapeHTML(etiqueta)}</dt><dd>${escapeHTML(valor||"—")}</dd></div>`
   ).join("")}</dl>`;
-}
-function panelPerfil(perfil,profesores){
-  const profesor=profesores.find(persona=>persona.id===perfil.profesorId);
-  const gradosAprobados=[...perfil.grados].sort((a,b)=>b.fecha.localeCompare(a.fecha));
-  const temporadaReciente=[...perfil.temporadas].sort((a,b)=>b.temporada.localeCompare(a.temporada));
-  const actual=gradosAprobados[0];
-  return `<section class="catalog-card perfil-resumen">
-    <p class="perfil-demo">Perfil de ejemplo · Datos ficticios</p>
-    <h2>${escapeHTML(perfil.nombre+" "+perfil.apellidos)}</h2>
-    <p><strong>Profesor asignado:</strong> ${escapeHTML(profesor?.nombre||"Sin asignar")}</p>
-    <p><strong>Cinturón actual</strong> ${actual?escapeHTML(actual.grado)+" · desde el "+fechaPerfil.format(new Date(actual.fecha)):"Blanco"}</p>
-    <p><strong>Grado que estudias en Mi Judo:</strong> ${escapeHTML(grados[ultimo.grado].nombre)}</p>
-  </section>
-  <div class="perfil-cuadricula">
-    <section class="catalog-card"><h2>Datos personales</h2>
-      ${listaDatosPerfil([["Nombre",perfil.nombre],["Apellidos",perfil.apellidos],
-        ["Fecha de nacimiento",perfil.fechaNacimiento?fechaPerfil.format(new Date(perfil.fechaNacimiento)):"—"],
-        ["Tipo de documento",perfil.documento.tipo],["Número de documento",perfil.documento.numero]])}
-    </section>
-    <section class="catalog-card"><h2>Contacto</h2>
-      ${listaDatosPerfil([["Teléfono",perfil.contacto.telefono],["Correo de contacto",perfil.contacto.email]])}
-      ${perfil.responsable?`<h3>Persona responsable</h3>${listaDatosPerfil([
-        ["Nombre",perfil.responsable.nombre],["Relación",perfil.responsable.relacion],
-        ["Teléfono",perfil.responsable.telefono],["Correo de contacto",perfil.responsable.email]])}`:""}
-    </section>
-  </div>
-  <section class="catalog-card"><h2>Historial de grados</h2>
-    ${gradosAprobados.length?`<ol class="perfil-historial">${gradosAprobados.map(registro=>
-      `<li><strong>${escapeHTML(registro.grado)}</strong><span>${fechaPerfil.format(new Date(registro.fecha))} · ${escapeHTML(registro.origen)}</span></li>`
-    ).join("")}</ol>`:"<p>No hay grados registrados.</p>"}
-  </section>
-  <section class="catalog-card"><h2>Temporadas federadas</h2>
-    ${temporadaReciente.length?`<ol class="perfil-historial">${temporadaReciente.map(registro=>
-      `<li><strong>${escapeHTML(registro.temporada)} · ${escapeHTML(registro.estado)}</strong>
-        <span>${escapeHTML(registro.federacion)}${registro.licencia?" · Licencia "+escapeHTML(registro.licencia):""}</span></li>`
-    ).join("")}</ol>`:"<p>No hay temporadas registradas.</p>"}
-  </section>`;
 }
 function mostrar(pagina,grado=null,bloque=null,lectura=null){
   if(typeof espacioClub!=="undefined"){
@@ -4231,7 +4044,7 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
     else if(espacioClub==="familiar")pagina="perfil";
     else if(espacioClub==="admin"&&!["administracion","tecnicas","conceptos","perfil"].includes(pagina))pagina="administracion";
   }
-  if((window.miJudoSesionReal?!puedeEnsenarSupabase():(accesoEstudio||!puedeGestionarClub()))&&pagina==="administracion")pagina="inicio";
+  if(!puedeEnsenarSupabase()&&pagina==="administracion")pagina="inicio";
   if(grado!==null&&!gradoVisible(grado))grado=null;
   detenerCitas();
   const g=grados[grado];
@@ -4254,38 +4067,6 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   });
   let contenido=esAlumnoClub?panelAlumno.contenido(pagina):"";
   if(esAlumnoClub&&pagina==="inicio")contenido=panelAlumno.inicio();
-  else if(pagina==="inicio"){
-    const actual=grados[ultimo.grado];
-    const nombreActivo=actual.grupo==="dan"?"Cinturón negro · "+actual.nombre:"Cinturón "+actual.nombre.toLowerCase();
-    const apartado=nombresBloquesGrado[ultimo.bloque];
-    const bloques=bloquesGrado(ultimo.grado);
-    const indicadores=["tecnicas","conceptos","kata"].filter(id=>bloques[id].length);
-    const hoy=tarjetasDeHoy(ultimo.grado).length;
-    contenido=`<section class="inicio-estudio" style="--belt:${actual.color}">
-      <div class="inicio-grado">
-        <div><p class="inicio-etiqueta">Cinturón activo</p><h1>${nombreActivo}</h1></div>
-        <button class="inicio-cambiar" data-seccion="grados">Cambiar</button>
-      </div>
-      <div class="avance-inicio">${indicadores.map(id=>{
-        const etiqueta=nombresBloquesGrado[id];
-        const items=bloques[id];
-        const cantidad=items.filter(fila=>state.mastered.includes(clave(fila.item,fila.grado))).length;
-        return `<div><span>${etiqueta} <strong>${cantidad} / ${items.length}</strong></span>
-          <progress data-avance="${id}" aria-label="Progreso de ${etiqueta}" value="${cantidad}" max="${items.length}"></progress></div>`;
-      }).join("")}</div>
-      <div class="inicio-hoy">
-        <div><h2>Qué repasar hoy</h2><p>${hoy===0?"Ya has completado el repaso de hoy.":hoy===1?"1 tarjeta disponible":hoy+" tarjetas disponibles"}</p></div>
-        <div class="inicio-acciones">
-          ${hoy>0?'<button class="button inicio-primario" data-iniciar-agenda>Repasar hoy</button>':""}
-          <button class="button button-outline" data-continuar>Continuar · ${apartado}</button>
-        </div>
-      </div>
-    </section>
-    ${typeof espacioClub!=="undefined"&&espacioClub==="alumno"?'<section class="catalog-card" data-citas-alumno=""></section>':""}
-    ${panelCitas()}<div class="inicio-paneles">${panelExamen(ultimo.grado)}
-      <section class="catalog-card"><h2>Próxima clase</h2><div id="lista-clase"></div></section>
-    </div>${window.miJudoSesionReal?"":panelCopia()}`;
-  }
   if(esAlumnoClub&&pagina==="grados"&&!g)contenido=estudioAlumno.tarjetas();
   else if(pagina==="grados"&&!g){
     contenido=[["kyu","Kyus","Cinturones de color"],["dan","Danes","Cinturón negro"]].filter(([grupo])=>grupoVisible(grupo)).map(([grupo,nombre,subtitulo])=>
@@ -4302,33 +4083,21 @@ function mostrar(pagina,grado=null,bloque=null,lectura=null){
   prueba=null;
   sesionTest=null;
   if(pagina==="perfil"&&window.miJudoSesionReal)contenido=esAlumnoClub?perfilAlumno.contenido(bloque):panelMiFichaSupabase();
-  if(pagina==="perfil"&&!window.miJudoSesionReal){
-    const perfil=accesoEstudio?{
-      nombre:accesoEstudio.nombre,apellidos:"",contacto:{},documento:{},
-      grados:accesoEstudio.grados.map(grado=>({...grado,origen:"Aprobado en el club"})),
-      temporadas:accesoEstudio.temporadas.map(t=>({...t,temporada:t.inicio+"/"+String(t.inicio+1).slice(-2)}))
-    }:perfilEjemplo;
-    contenido=panelPerfil(perfil,profesoresClubEjemplo);
-  }
   document.body.classList.toggle("en-gestion",pagina==="administracion");
-  if(pagina==="administracion")contenido=window.miJudoSesionReal?panelGestionSupabase():panelAdministracion();
+  if(pagina==="administracion")contenido=panelGestionSupabase();
   if(pagina==="filosofia")contenido=panelFilosofia(bloque,lectura);
   if(!esAlumnoClub&&pagina==="repaso")contenido=opcionesRepaso()+panelPrueba()+panelComparaciones();
   if(typeof edicionClubActiva!=="undefined"&&edicionClubActiva&&puedeEditarContenidoClub())contenido='<p class="perfil-demo">Edición activa · '+rolesClub[modoGestion]+' · <button type="button" class="text-button" data-salir-edicion>Salir de edición</button></p>'+contenido;
-  if(accesoEstudio&&!window.miJudoSesionReal){
-    contenido=`<p><a class="text-button" href="profesor/index.html">Salir de la vista de alumno</a></p><p class="perfil-demo">Vista de alumno · ${escapeHTML(accesoEstudio.nombre)} · ${alcancesEstudio[accesoEstudio.alcance]}</p>`+contenido;
-  }
   if(esAlumnoClub&&panelAlumno.seccion(pagina)==="biblioteca"&&pagina!=="biblioteca"){
     contenido='<button class="text-button al-volver" data-seccion="biblioteca">← Biblioteca</button>'+contenido;
   }
   estudio.innerHTML=pagina==="inicio"?contenido:`<header class="study-head" ${g?`style="background:${g.color};color:${g.grupo==="dan"?"#fff":"#10202c"}"`:""}><h1>${titulo}</h1></header>${contenido}`;
-  if(esAlumnoClub&&["inicio","avisos"].includes(pagina))tablonAlumno.cargar();
-  if(esAlumnoClub&&pagina==="inicio")tareasClub.inicio();
+  if(esAlumnoClub&&pagina==="avisos")tablonAlumno.cargar();
+  if(esAlumnoClub&&pagina==="inicio")panelAlumno.actualizarInicio();
   if(esAlumnoClub&&pagina==="tareas")tareasClub.abrir(estudio.querySelector("[data-tareas-alumno]"));
   if(typeof pintarCitasAlumno==="function")pintarCitasAlumno(estudio.querySelector("[data-citas-alumno]"));
   if(pagina==="administracion"){
-    if(window.miJudoSesionReal)iniciarGestionSupabase();
-    else iniciarPanelAdministracion();
+    iniciarGestionSupabase();
   }
   if(pagina==="perfil"&&window.miJudoSesionReal){
     if(esAlumnoClub)perfilAlumno.cargar(bloque);

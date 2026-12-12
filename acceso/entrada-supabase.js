@@ -2,12 +2,12 @@
 
 const zonaEntradaClub=document.getElementById("page-explorar");
 const scriptsComunes=["acceso/cuentas.js","acceso-estudio.js","app.js","admin/contenidos.js","profesor/datos.js","admin/gestion-supabase.js"];
-const scriptsAdministracion=["admin/panel.js","admin/gestion.js","admin/avisos.js"];
+const scriptsAdministracion=["admin/panel.js","admin/avisos.js"];
 
 function cargarScriptClub(ruta){
   return new Promise((resolver,rechazar)=>{
     const script=document.createElement("script");
-    script.src=ruta+"?v=2.19.0";
+    script.src=ruta+"?v=2.20.0";
     script.onload=resolver;
     script.onerror=rechazar;
     document.body.append(script);
@@ -78,7 +78,7 @@ async function abrirMiJudo(){
     }
     const permitidos=espaciosAutorizadosClub(perfil);
     const dentro=comprobarEspacioClub(permitidos);
-    if(dentro||espacioClub==="entrada")conectarMenuCuentaClub(dentro,permitidos);
+    if(dentro||espacioClub==="entrada"||!permitidos.length)conectarMenuCuentaClub(dentro,permitidos);
     window.addEventListener("pageshow",evento=>{if(evento.persisted)location.reload();});
     if(!dentro)return;
     if(espacioClub==="familiar")await prepararVistaFamiliar(perfil,true);
@@ -109,13 +109,15 @@ async function abrirMiJudo(){
       await Promise.all([panelAlumno.cargar(),cargarScriptClub("alumno/estudio.js"),cargarScriptClub("alumno/fichas.js"),cargarScriptClub("alumno/tatami.js"),cargarScriptClub("alumno/perfil.js"),cargarScriptClub("alumno/avisos.js"),cargarScriptClub("alumno/examenes.js")]);
     }
     await cargarScriptClub("catalogo.js");
-    if(espacioClub==="alumno")window.addEventListener("focus",()=>tareasClub.inicio());
+    if(espacioClub==="alumno"){
+      window.addEventListener("focus",()=>panelAlumno.actualizarInicio());
+      setInterval(()=>{if(!document.hidden)panelAlumno.actualizarInicio();},60000);
+    }
     if(espacioClub==="alumno")window.addEventListener("focus",()=>{
       const zona=document.querySelector("[data-citas-alumno]");
       if(zona&&!zona.querySelector("button:disabled, input:disabled"))pintarCitasAlumno(zona);
     });
     if(espacioClub==="admin"){
-      actualizarPendientesClub();
       window.addEventListener("focus",actualizarPendientesClub);
       setInterval(()=>{if(!document.hidden)actualizarPendientesClub();},60000);
     }

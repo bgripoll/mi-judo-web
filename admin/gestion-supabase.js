@@ -125,24 +125,28 @@ async function iniciarGestionSupabase(){
   const admin=puedeAdministrarSupabase();
   if(!admin)return iniciarPanelDocente(destino);
   const cargar=async apartado=>{
-    if(destino.querySelector("[data-editor-examen][aria-busy=true]"))return;
-    if(destino.querySelector("[data-editor-examen] form") &&
-      !window.confirm("¿Quieres descartar el examen abierto y sus notas?"))return;
-    if(destino.querySelector("[data-borradores-docente]")?.dataset.borradoresDocente==="true"&&
-      !window.confirm("Hay exámenes en curso de otros alumnos. ¿Quieres salir de la lista y descartarlos?"))return;
-    destino.textContent="Cargando…";
+    const panel=document.createElement("div");
+    panel.textContent="Cargando…";
+    destino.replaceChildren(panel);
+    estudio.querySelectorAll(".gestion-menu [data-gestion-real]").forEach(b=>{
+      if(b.dataset.gestionReal===apartado)b.setAttribute("aria-current","page");
+      else b.removeAttribute("aria-current");
+    });
+    if(window.matchMedia("(max-width: 700px)").matches&&apartado!=="alumnos"){
+      estudio.querySelector(".gestion-menu").open=false;
+    }
     try {
-      if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(destino);
-      else if(apartado==="avisos"&&admin)await gestionarAvisos(destino);
-      else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(destino);
-      else if(apartado==="historial"&&admin)await pintarHistorialSupabase(destino);
-      else if(apartado==="familias"&&admin)await pintarVinculosSupabase(destino);
-      else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(destino);
-      else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(destino);
-      else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(destino);
-      else await pintarAlumnosSupabase(destino,admin);
+      if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(panel);
+      else if(apartado==="avisos"&&admin)await gestionarAvisos(panel);
+      else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(panel);
+      else if(apartado==="historial"&&admin)await pintarHistorialSupabase(panel);
+      else if(apartado==="familias"&&admin)await pintarVinculosSupabase(panel);
+      else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(panel);
+      else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(panel);
+      else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(panel);
+      else await pintarAlumnosSupabase(panel,admin);
     } catch(error){
-      destino.textContent=mensajeClub(error);
+      panel.textContent=mensajeClub(error);
     }
   };
   estudio.querySelectorAll("[data-gestion-real]").forEach(b=>b.addEventListener("click",()=>cargar(b.dataset.gestionReal)));

@@ -9,23 +9,6 @@ const tareasClub={
   fecha(dia){
     return new Date(dia.slice(0,10)+"T12:00:00Z").toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   },
-  async inicio(){
-    const zona=document.querySelector("[data-tareas-inicio]");
-    if(!zona)return;
-    try{
-      const filas=await this.consultar(null);
-      if(!zona.isConnected)return;
-      const pendientes=filas.filter(t=>!t.completada);
-      if(!filas.length){zona.hidden=true;return;}
-      const t=pendientes[0];
-      zona.innerHTML=`<button class="al-enlace" data-seccion="tareas"><span>Mi profesor me recomienda
-        <small>${t?escapeHTML(t.nombre)+(t.fecha?" · "+this.fecha(t.fecha):""):"Ver tareas completadas"}</small></span>
-        <b>${pendientes.length||"Ver"} →</b></button>`;
-    }catch{
-      zona.innerHTML='<button class="al-enlace" data-seccion="tareas">Consultar mis tareas →</button>';
-    }
-    zona.hidden=false;
-  },
   fila(t){
     const i=grados.findIndex(g=>g.nombre===t.grado);
     if(!gradoVisible(i))return;
