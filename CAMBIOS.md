@@ -1,3 +1,7 @@
+# Mi Judo 2.25.0 · Familias económicas y bonificaciones
+
+Desde 2.24.0 ejecutar 20261212001000_bonificaciones.sql antes de actualizar la web. Gestión administrativa de unidades económicas con vigencias, comprobación del mínimo familiar por concepto, revisión de regularizaciones y bonificaciones individuales. No modifica vínculos de acceso ni genera cobros.
+
 # Mi Judo 2.24.0 · Tarifas y calendario
 
 Desde 2.23.0 ejecutar 20261212000900_tarifas.sql y después actualizar la web. Administración → Economía permite configurar precios y meses por temporada. Incluye derechos de examen, inscripciones en campeonatos, cursos y equipaciones. El criterio familiar se configura por concepto y las regularizaciones se reservan a revisión administrativa. Sin generación de cargos.

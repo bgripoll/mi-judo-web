@@ -728,3 +728,11 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .eco-fila details[open]{background:#f0f7f6;padding:10px;border-radius:10px}
 .eco form>button{width:100%}
 .eco form>[role=status]{padding-bottom:24px}
+.bf-fechas{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:10px}
+.bf .sc-socio{border-left-color:#15584f}
+.bf form{padding:10px 0}
+.bf [role=alert]{color:#a22624}
+.bf [role=status]{color:#15584f}
+.bf h3{margin:8px 0}
+.bf .eco-fila{margin:12px 0}
+.bf .eco-fila p{margin:6px 0}
