@@ -178,7 +178,7 @@ async function pintarExamenDocente(zona, ficha, actualizarGrado) {
           }));
           if (!acta) throw new Error("El acta ya no está disponible.");
           panel.innerHTML = `<p>Evaluador: ${escapeHTML(acta.evaluador_nombre)} · Grado anterior:
-            ${escapeHTML(acta.grado_anterior ?? "Sin grado registrado")} ·
+            ${escapeHTML(acta.grado_anterior ?? "Blanco")} ·
             ${acta.promocion ? "Grado actualizado" : "Sin cambio de grado"}</p>
             ${Object.values(acta.notas_detalle).some(item => Object.values(item.valoraciones ?? {}).some(v => v.nota))
               ? (acta.notas_ejecucion ? `<p class="examen-nota"><strong>Observaciones generales</strong> ${escapeHTML(acta.notas_ejecucion)}</p>` : "")

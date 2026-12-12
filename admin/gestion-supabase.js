@@ -20,7 +20,7 @@ async function datosFichaSupabase(id){
   return {contacto:resultadoClub(contacto),grados:resultadoClub(grados),temporadas:resultadoClub(temporadas),detalles:resultadoClub(detalles)};
 }
 function listadoGradosFichaClub(grados){
-  return grados.length?`<ul>${grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Sin grados registrados.</p>";
+  return grados.length?`<ul>${grados.map(g=>`<li>${escapeHTML(g.grado)} · ${escapeHTML(g.fecha)}</li>`).join("")}</ul>`:"<p>Cinturón actual <strong>Blanco</strong>. Sin grados aprobados registrados.</p>";
 }
 function mostrarDatosFichaClub(ficha,datos){
   const campos=[["Nombre",ficha.nombre],["Apellidos",ficha.apellidos],["Fecha de nacimiento",ficha.nacimiento],
@@ -153,26 +153,33 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   destino.innerHTML=`<section class="catalog-card" data-lista-alumnos data-borradores-docente="false"><h2>${admin?"Alumnos":"Mis alumnos"}</h2>
     ${admin?"":`<div class="filtros-lista-docente">
       <label>Buscar alumno<input class="catalog-input" type="search" data-buscar-alumno></label>
+      <label>Cinturón<select class="catalog-input" data-filtrar-grado-alumnos>
+        <option value="">Todos los cinturones</option>
+        ${gradosDocencia.map(grado=>`<option>${escapeHTML(grado)}</option>`).join("")}
+      </select></label>
       <label>Orden<select class="catalog-input" data-orden-alumnos>
         <option value="nombre">Nombre (A–Z)</option><option value="nombre-desc">Nombre (Z–A)</option>
         <option value="grado">Cinturón (menor a mayor)</option><option value="grado-desc">Cinturón (mayor a menor)</option>
       </select></label>
     </div>`}
     ${admin?'<button type="button" class="button button-dark" data-alumno-nuevo>Nueva ficha</button>':""}
-    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Sin grado registrado")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}${admin||!alumnos.length?"":'<p data-sin-resultados-alumnos hidden>No hay alumnos que coincidan con la búsqueda.</p>'}</section><div data-detalle-real></div>`;
+    ${alumnos.length?`<ul class="fichas-list">${alumnos.map((a,i)=>`<li><button type="button" data-ficha-real="${i}">${escapeHTML(a.nombre+" "+a.apellidos)}${admin?"":`<small data-grado-lista="${i}">${escapeHTML(a.grado_actual??"Blanco")}</small>`}</button></li>`).join("")}</ul>`:"<p>Sin fichas disponibles.</p>"}${admin||!alumnos.length?"":'<p data-sin-resultados-alumnos hidden>No hay alumnos que coincidan con los filtros.</p>'}</section><div data-detalle-real></div>`;
   const detalle=destino.querySelector("[data-detalle-real]");
   const lista=destino.querySelector("[data-lista-alumnos]");
   const buscar=lista.querySelector("[data-buscar-alumno]");
   const ordenar=lista.querySelector("[data-orden-alumnos]");
+  const filtrarGrado=lista.querySelector("[data-filtrar-grado-alumnos]");
   const normalizar=texto=>texto.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu,"");
-  const claveGrado=grado=>normalizar(grado??"").replace(/[^a-z0-9]/g,"");
+  const claveGrado=grado=>normalizar(grado??"Blanco").replace(/[^a-z0-9]/g,"");
   const niveles=admin?[]:gradosDocencia.map(claveGrado);
   const compararNombre=new Intl.Collator("es",{sensitivity:"base"}).compare;
   const filas=[...lista.querySelectorAll("[data-ficha-real]")].map(boton=>boton.closest("li"));
   const indices=new Map(alumnos.map((a,i)=>[a.id,i]));
   const visibles=()=>{
     const texto=normalizar(buscar?.value.trim()??"");
-    const encontrados=alumnos.filter(a=>normalizar(a.nombre+" "+a.apellidos).includes(texto));
+    const grado=filtrarGrado?.value;
+    const encontrados=alumnos.filter(a=>normalizar(a.nombre+" "+a.apellidos).includes(texto)&&
+      (!grado||claveGrado(a.grado_actual)===claveGrado(grado)));
     if(!ordenar)return encontrados;
     return encontrados.sort((a,b)=>{
       const nombre=compararNombre(a.nombre,b.nombre)||compararNombre(a.apellidos,b.apellidos);
@@ -195,6 +202,7 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   };
   buscar?.addEventListener("input",actualizarLista);
   ordenar?.addEventListener("change",actualizarLista);
+  filtrarGrado?.addEventListener("change",actualizarLista);
   if(!admin)actualizarLista();
   let apertura=0;
   const borradores=new Map();
@@ -326,11 +334,11 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
         const examen=detalle.querySelector("[data-editor-examen]").closest("section");
         const gradoFicha=examen.querySelector("[data-grado-actual]");
         const gradoCabecera=detalle.querySelector("[data-grado-cabecera]");
-        gradoFicha.textContent=gradoCabecera.textContent=ficha.grado_actual??"Sin grado registrado";
+        gradoFicha.textContent=gradoCabecera.textContent=ficha.grado_actual??"Blanco";
         resumenExamen();
         const gradosFicha=detalle.querySelector("[data-grados-ficha]");
         await pintarExamenDocente(examen,ficha,(grado,acta)=>{
-          gradoFicha.textContent=grado??"Sin grado registrado";
+          gradoFicha.textContent=grado??"Blanco";
           gradoCabecera.textContent=gradoFicha.textContent;
           if(acta?.promocion){
             const fecha=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Madrid"}).format(new Date(acta.fecha_cierre));

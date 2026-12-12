@@ -4189,7 +4189,7 @@ function panelPerfil(perfil,profesores){
     <p class="perfil-demo">Perfil de ejemplo · Datos ficticios</p>
     <h2>${escapeHTML(perfil.nombre+" "+perfil.apellidos)}</h2>
     <p><strong>Profesor asignado:</strong> ${escapeHTML(profesor?.nombre||"Sin asignar")}</p>
-    <p><strong>Grado aprobado:</strong> ${actual?escapeHTML(actual.grado)+" · desde el "+fechaPerfil.format(new Date(actual.fecha)):"Sin grado registrado"}</p>
+    <p><strong>Cinturón actual</strong> ${actual?escapeHTML(actual.grado)+" · desde el "+fechaPerfil.format(new Date(actual.fecha)):"Blanco"}</p>
     <p><strong>Grado que estudias en Mi Judo:</strong> ${escapeHTML(grados[ultimo.grado].nombre)}</p>
   </section>
   <div class="perfil-cuadricula">
