@@ -680,3 +680,37 @@ button.mp-fila,.mp-nota{cursor:pointer}
 @media(max-width:700px){.club-form :is(input,textarea,select),.catalog-input{font-size:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 .gestion-menu button[aria-current=page]{background:#e2f5ee;color:#07584a;border-radius:9px}
+
+.sc-nav{display:none}
+.sc-top,.sc-link,.sc-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sc-top h2{margin:0;font-size:1.28rem}
+.sc-top{margin:8px 0 14px}
+.sc-box,.sc-grid button,.sc-socio{border:1px solid #d5e0e8;background:white;border-radius:16px;padding:16px;color:#142c3e;text-align:left;overflow-wrap:anywhere;min-width:0}
+.sc-box{margin:12px 0}
+.sc-box h3,.sc-box h2{margin-top:0}
+.sc-grid,.sc-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.sc-grid button{font:inherit;font-size:14px}
+.sc-grid button:first-child{background:#142c3e;color:white}
+.sc-grid strong{display:block;font-size:28px;margin-bottom:4px}
+.sc-link,.sc-tabs button{font:inherit;background:none;border:0;color:#125b53;min-height:44px}
+.sc-link{width:100%;border-top:1px solid #e1eaef;text-align:left;flex-wrap:nowrap}
+.sc-link b{white-space:nowrap}
+.sc-tabs button{font-weight:bold;font-size:14px;padding:5px}
+.sc-tabs button[aria-pressed=true]{border-bottom:3px solid #137867}
+.sc-socio{width:100%;display:grid;gap:5px;margin:8px 0;font:inherit;border-left:7px solid var(--cinta)}
+.sc-socio small{color:#496175}
+.sc-box summary{padding:10px 0;cursor:pointer;font-weight:bold}
+.sc-box .sc-top{margin:0}
+.gestion-contenido [data-lista-alumnos] select,.gestion-contenido [data-lista-alumnos] input[type=search],.gestion-contenido>div>label>select{display:block;margin-top:5px;width:100%;min-width:0;padding:10px 6px;font:inherit;background:white;border:1px solid #b5c9d6;border-radius:9px;color:#142c3e}
+.sc-filtros label{min-width:0}
+@media(max-width:700px){
+body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
+.sc-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#142c3e;padding-bottom:env(safe-area-inset-bottom);z-index:25}
+.sc-nav button{flex:1;background:none;color:white;min-height:56px;font:inherit;border:0}
+.sc-nav button[aria-current=page]{background:#21514f;border-top:3px solid #f6bd4b}
+.gestion-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+.gestion-menu:not([open]){display:none}
+.gestion-cabecera{display:none}
+.sc-top h2{font-size:18px}
+.sc-box{padding:13px}
+}

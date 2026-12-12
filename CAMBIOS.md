@@ -1,3 +1,7 @@
+# Mi Judo 2.21.0 · Administración de socios
+
+Desde 2.20.0 actualizar solo la web. Resumen por temporada, directorio con filtros y expediente con datos, familia y deporte. Los recuentos se refieren a fichas y registros federativos. La gestión económica y el nuevo flujo de invitación quedan pendientes.
+
 # Mi Judo 2.20.0 · Consolidación
 
 Desde 2.19.0 ejecutar 20261212000600_consolidacion.sql y después actualizar toda la web. Retirar acceso/login.js, admin/gestion.js, profesor/profesor.js y profesor/profesor.css de la rama publicada. Las instrucciones completas se incluyen en CONSOLIDACION.md dentro del actualizador.

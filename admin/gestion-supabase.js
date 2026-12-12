@@ -106,25 +106,33 @@ function panelGestionSupabase(){
   return `<div class="gestion-cabecera"><p class="perfil-demo">${escapeHTML(window.miJudoSesionReal.roles.map(rol=>rolesClub[rol]).join(" · "))}</p></div>
     ${admin?'<p><button class="button button-dark" type="button" data-gestion-real="solicitudes" data-aviso-solicitudes-club hidden></button></p>':""}
     <div class="gestion-layout"><details class="gestion-menu" open><summary>Menú de gestión</summary><nav aria-label="Gestión del club">
-    <button class="text-button" type="button" data-gestion-real="alumnos">Alumnos</button>
-    <div><h2>Accesos</h2>
+    <button class="text-button" type="button" data-gestion-real="inicio">Inicio</button><button class="text-button" data-gestion-real="alumnos">Socios</button>
+    <div><h2>Accesos y permisos</h2>
       <button class="text-button" type="button" data-gestion-real="cuentas">Usuarios y roles</button>
       <button class="text-button" type="button" data-gestion-real="solicitudes">Solicitudes de registro</button>
       <button class="text-button" type="button" data-gestion-real="invitaciones">Invitaciones</button>
     </div><div><h2>Club</h2>
-      <button class="text-button" type="button" data-gestion-real="avisos">Avisos del club</button>
+      <button class="text-button" type="button" data-gestion-real="avisos">Comunicación · Avisos</button>
       <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
       <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
     </div><button class="text-button" type="button" data-gestion-real="contenidos">Contenidos</button>
     <button class="text-button" type="button" data-gestion-real="historial">Historial de cambios</button>
-    </nav></details><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
+    </nav></details><nav class="sc-nav"><button data-gestion-real="inicio">Inicio</button><button data-gestion-real="alumnos">Socios</button><button data-mas-club>Más ▴</button></nav><div class="gestion-contenido" id="gestion-real-contenido"><p>Cargando…</p></div></div>`;
 }
 async function iniciarGestionSupabase(){
   const destino=document.getElementById("gestion-real-contenido");
   if(!destino||!puedeEnsenarSupabase())return;
   const admin=puedeAdministrarSupabase();
   if(!admin)return iniciarPanelDocente(destino);
+  const estado={};
+  const menu=estudio.querySelector(".gestion-menu");
+  const movil=matchMedia("(max-width: 700px)");
+  menu.open=!movil.matches;
+  estudio.querySelector("[data-mas-club]").onclick=()=>{menu.open=!menu.open;window.scrollTo(0,0);};
   const cargar=async apartado=>{
+    window.scrollTo(0,0);
+    if(movil.matches)menu.open=false;
+    estudio.querySelectorAll(".sc-nav [data-gestion-real]").forEach(b=>b.setAttribute("aria-current",b.dataset.gestionReal===apartado?"page":"false"));
     const panel=document.createElement("div");
     panel.textContent="Cargando…";
     destino.replaceChildren(panel);
@@ -144,7 +152,7 @@ async function iniciarGestionSupabase(){
       else if(apartado==="contenidos"&&admin)iniciarContenidosSupabase(panel);
       else if(apartado==="solicitudes"&&admin)await pintarSolicitudesSupabase(panel);
       else if(apartado==="cuentas"&&admin)await pintarCuentasSupabase(panel);
-      else await pintarAlumnosSupabase(panel,admin);
+      else await sociosClub(panel,apartado==="inicio",cargar,estado);
     } catch(error){
       panel.textContent=mensajeClub(error);
     }
@@ -152,7 +160,7 @@ async function iniciarGestionSupabase(){
   estudio.querySelectorAll("[data-gestion-real]").forEach(b=>b.addEventListener("click",()=>cargar(b.dataset.gestionReal)));
   mostrarAvisoPendientesClub();
   actualizarPendientesClub();
-  await cargar("alumnos");
+  await cargar("inicio");
 }
 async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
   const consulta=clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance");
