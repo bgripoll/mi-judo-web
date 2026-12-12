@@ -767,3 +767,18 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .scroll30 td,.scroll30 th{padding:10px 6px;border-bottom:1px solid #dae3e9}
 .scroll30 th{position:sticky;top:0;background:#eff4f7;color:#173547}
 .scroll30 .din30{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.act31 .par31,.act31 .podio31{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.act31 .podio31{grid-template-columns:repeat(3,1fr);margin:16px 0}
+.podio31 div{background:#fff3ce;padding:12px;border-radius:12px;text-align:center;color:#684500}
+.podio31 div:nth-child(2){background:#e8eff4;color:#324862}
+.podio31 div:last-child{background:#ffe5d4;color:#7e3916}
+.podio31 strong{display:block;font-size:26px}
+.act31 .fila31{display:block;width:100%;text-align:left;background:white;border:1px solid #d5e4e6;border-left:4px solid #126455;border-radius:12px;padding:14px;color:#304650;margin:10px 0;font-size:14px;cursor:pointer}
+.fila31 strong{display:block;font-size:17px;margin:6px 0}
+.fila31 span{color:#126455;font-weight:700}
+.act31 details{border-top:1px solid #d5e4e6;margin:10px 0;padding:12px 0}
+.act31 summary{cursor:pointer;font-weight:700}
+.act31 form,.act31 label{display:grid;gap:8px;min-width:0;margin:8px 0}
+.act31 :is(button,input,textarea,select){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.act31 textarea{min-height:80px}
+.act31 h3:first-letter{text-transform:uppercase}

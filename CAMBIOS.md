@@ -1,3 +1,11 @@
+# Mi Judo 2.31.0 · Actividades y palmarés
+
+- Agenda por temporada, mes y tipo. Organización y participación del club.
+- Inscripciones individuales, simulación de derechos, vínculo con cargos y saldos de cobros.
+- Clasificaciones, medallas, reconocimientos y palmarés por alumno o club.
+- Documentos privados, fotografías y control de revisiones concurrentes.
+- Pruebas locales SQL y navegación con datos simulados. Pendiente de comprobación en producción.
+
 # Mi Judo 2.30.0 · Informes y cierre
 
 - Resultado por temporada o año natural y desglose de cobros por concepto.

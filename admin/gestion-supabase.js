@@ -124,6 +124,7 @@ function panelGestionSupabase(){
     </div><div><h2>Club</h2>
       <button class="text-button" type="button" data-gestion-real="avisos">Comunicación · Avisos</button>
       <button class="text-button" type="button" data-gestion-real="profesores">Profesores y asignaciones</button>
+      <button class="text-button" type="button" data-gestion-real="actividades">Actividades y palmarés</button>
       <button class="text-button" type="button" data-gestion-real="familias">Vínculos familiares</button>
     </div><div><h2>Economía</h2><button class="text-button" type="button" data-gestion-real="economia">Tarifas y calendario</button>
       <button class="text-button" type="button" data-gestion-real="beneficios">Familias y bonificaciones</button>
@@ -167,6 +168,7 @@ async function iniciarGestionSupabase(){
       else if(apartado==="cobros"&&admin)await cobrosClub(panel,estado,cargar);
       else if(apartado==="tesoreria"&&admin)await tesoreriaClub(panel,estado,cargar);
       else if(apartado==="informes"&&admin)await informesClub(panel,estado);
+      else if(apartado==="actividades"&&admin)await actividadesClub(panel,estado,cargar);
       else if(apartado==="avisos"&&admin)await gestionarAvisos(panel);
       else if(apartado==="profesores"&&admin)await pintarProfesoresSupabase(panel);
       else if(apartado==="historial"&&admin)await pintarHistorialSupabase(panel);
