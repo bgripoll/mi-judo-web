@@ -1,5 +1,5 @@
 "use strict";
-async function cuotasClub(panel,estado){
+async function cuotasClub(panel,estado,navegar){
  const [cal,tarifas]=await Promise.all(["mi_judo_temporadas","mi_judo_tarifas"].map(n=>clienteClub.rpc(n).then(resultadoClub)));
  if(!tarifas.length){panel.textContent="Crea primero la temporada en Inicio.";return;}
  const esc=v=>escapeHTML(String(v??""));
@@ -83,13 +83,14 @@ async function cuotasClub(panel,estado){
    };return;
   }
   if(vista==="expediente"){
-   zona.innerHTML=`<section class="sc-box"><h3>Pendiente registrado · ${eur(suma(activos))}</h3>
-   <small>Toda la temporada. Solo se incluyen cargos generados en la aplicación. Los cobros aún no se registran.</small></section>
+   zona.innerHTML=`<section class="sc-box"><h3>Pendiente registrado · ${eur(suma(activos)-activos.reduce((n,x)=>n+(x.pagado||0),0))}</h3>
+   <small>Toda la temporada · Solo cargos y pagos registrados en la aplicación.</small><br><button data-ir-cobro class="text-button">Registrar cobro →</button><small></small></section>
    <input type="search" placeholder="Buscar socio o concepto" aria-label="Buscar cargo">
-   ${lista.map((t,i)=>`<article class="sc-box"><small>${fecha(t.dia)} · ${t.anulado?"Anulado":t.importe?"Pendiente":"Sin importe"}</small>
+   ${lista.map((t,i)=>`<article class="sc-box"><small>${fecha(t.dia)} · ${t.anulado?"Anulado":!t.importe?"Sin importe":t.pagado===t.importe?"Pagado":t.pagado?"Parcial":"Pendiente"}</small>
    <h3>${esc(nombre.get(t.alumno))}</h3>${esc(t.detalle.titulo)} · <b>${eur(t.importe)}</b>
    <p>${esc(t.detalle.detalle)} · Base ${eur(t.detalle.base)}</p>
-   ${t.anulado?"Motivo · "+esc(t.motivo):`<button class="text-button" data-anular="${i}">Anular cargo</button>`}</article>`).join("")||"Sin cargos."}`;
+   ${t.anulado?"Motivo · "+esc(t.motivo):t.pagado?`Pagado · ${eur(t.pagado)} · Pendiente · ${eur(t.importe-t.pagado)}`:`<button class="text-button" data-anular="${i}">Anular cargo</button>`}</article>`).join("")||"Sin cargos."}`;
+   zona.querySelector("[data-ir-cobro]").onclick=()=>{estado.curso=String(cursoId);estado.cobrar=ficha;navegar("cobros");};
    zona.querySelector("input").oninput=e=>zona.querySelectorAll("article").forEach(el=>el.hidden=!normalizar(el.textContent).includes(normalizar(e.target.value)));
    zona.querySelectorAll("[data-anular]").forEach(b=>b.onclick=()=>{
     const t=lista[b.dataset.anular],razon=prompt("Anular "+t.detalle.titulo+" de "+nombre.get(t.alumno)+" · "+eur(t.importe)+". Indica el motivo.");

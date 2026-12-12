@@ -1,0 +1,194 @@
+"use strict";
+async function cobrosClub(panel,estado,navegar){
+ const {cursos,hoy}=resultadoClub(await clienteClub.rpc("mi_judo_temporadas"));
+ if(!cursos.length){panel.textContent="Crea primero una temporada en Inicio.";return;}
+ const esc=v=>escapeHTML(String(v??""));
+ const eur=n=>(n/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+ const fecha=d=>d.split("-").reverse().join("/");
+ const medios={efectivo:"Efectivo",transferencia:"Transferencia",bizum:"Bizum"};
+ const numero=r=>"JG-"+String(r.numero).padStart(6,"0");
+ const dinero=i=>Math.round(Number(i.value)*100);
+ const bajar=(bytes,tipo,nombre)=>{
+  const url=URL.createObjectURL(new Blob([bytes],{type:tipo}));
+  const link=document.createElement("a");link.href=url;link.download=nombre;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ };
+ async function archivo(f){
+  if(!f?.size)return null;
+  if(f.size>2097152)throw Error("El justificante supera 2 MiB.");
+  const base64=await new Promise((ok,fallo)=>{
+   const lector=new FileReader();lector.onload=()=>ok(lector.result.split(",")[1]);lector.onerror=()=>fallo(Error("No se pudo leer el archivo."));lector.readAsDataURL(f);
+  });
+  return {tipo:f.type,base64};
+ }
+ async function pdf(r){
+  if(!window.PDFLib)await cargarScriptClub("vendor/pdf-lib-1.17.1.min.js");
+  const {PDFDocument,StandardFonts,rgb}=window.PDFLib;
+  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+  const tinta=rgb(.08,.17,.25),verde=rgb(.07,.38,.34);
+  let page,y;
+  function nueva(){
+   page=doc.addPage([595,842]);y=738;
+   page.drawRectangle({x:0,y:765,width:595,height:77,color:tinta});
+   page.drawText("Club de Judo Ju-Goka",{x:36,y:795,size:20,font:bold,color:rgb(1,1,1)});
+   page.drawText(numero(r),{x:430,y:795,size:13,font:bold,color:rgb(1,1,1)});
+   page.drawText("Mi Judo    /    "+doc.getPageCount(),{x:36,y:25,font,size:9,color:tinta});
+  }
+  function fila(txt,valor="",grande=false){
+   const f=grande?bold:font,size=grande?14:11;
+   let linea="";
+   const trazar=final=>{
+    if(y<55)nueva();
+    page.drawText(linea,{x:36,y,font:f,size,color:grande?verde:tinta});
+    if(final&&valor)page.drawText(valor,{x:555-f.widthOfTextAtSize(valor,size),y,font:f,size,color:tinta});
+    linea="";y-=grande?26:18;
+   };
+   for(const ch of String(txt).replace(/[\r\n\t]/g," ")){
+    const c=f.getCharacterSet().includes(ch.codePointAt(0))?ch:"?";
+    if(f.widthOfTextAtSize(linea+c,size)>382)trazar(false);
+    linea+=c;
+   }
+   trazar(true);
+  }
+  nueva();
+  fila(r.anulado?"RECIBO ANULADO":"RECIBO DE PAGO",fecha(r.dia),true);
+  fila("Pagador · "+r.pagador);fila("Socio o unidad · "+r.titular);
+  fila("Temporada iniciada en "+r.temporada+" · "+medios[r.medio]);
+  if(r.referencia)fila("Referencia · "+r.referencia);
+  y-=14;fila("Importe recibido",eur(r.importe),true);
+  const iniciales=r.lineas.filter(x=>x.inicial);
+  for(const l of iniciales)fila(l.nombre+" · "+l.titulo,eur(l.importe));
+  const saldo=r.importe-iniciales.reduce((n,x)=>n+x.importe,0);
+  if(saldo)fila("Saldo a favor al emitir el recibo",eur(saldo));
+  if(r.anulado)fila("Sin efecto. Este recibo fue anulado.","",true);
+  bajar(await doc.save(),"application/pdf",numero(r)+".pdf");
+ }
+ let curso=+estado.curso;
+ if(!cursos.some(c=>c.temporada===curso))curso=(cursos.find(c=>c.inicio<=hoy&&c.fin>=hoy)||cursos[0]).temporada;
+ let datos,turno=0,seleccion=estado.cobrar?"s"+estado.cobrar:"";delete estado.cobrar;
+ async function cargar(vista="nuevo",id=null){
+  const n=++turno;
+  panel.textContent="Consultando cobros…";
+  try{
+   const res=resultadoClub(await clienteClub.rpc("mi_judo_cobros",{curso}));
+   if(turno!==n||!panel.isConnected)return;
+   datos=res;pintar(vista,id);
+  }catch(e){if(n===turno)panel.textContent=mensajeClub(e);}
+ }
+ function pintar(vista,id){
+  const {socios,familias,miembros,cargos,recibos}=datos;
+  const origen=recibos.find(r=>r.id===id);
+  const apuntes=recibos.filter(r=>!r.anulado);
+  panel.innerHTML=`<section class="eco bf cq cb"><h2>Cobros y recibos</h2>
+   <label>Temporada<select data-curso-cb>${cursos.map(c=>`<option value="${c.temporada}" ${curso===c.temporada?"selected":""}>${fecha(c.inicio)} – ${fecha(c.fin)}</option>`).join("")}</select></label>
+   <div class="sc-tabs"><button data-cb="nuevo" aria-pressed="${vista==="nuevo"}">Registrar cobro</button>
+   <button data-cb="lista" aria-pressed="${vista==="lista"}">Recibos · ${recibos.length}</button>
+   <button data-cb="saldo" aria-pressed="${vista==="saldo"}">Saldos a favor</button></div><div data-cuerpo-cb></div></section>`;
+  const zona=panel.querySelector("[data-cuerpo-cb]");
+  panel.querySelector("[data-curso-cb]").onchange=e=>{curso=+e.target.value;seleccion="";cargar();};
+  panel.querySelectorAll("[data-cb]").forEach(b=>b.onclick=()=>{seleccion="";pintar(b.dataset.cb);});
+  async function operar(fn){
+   const el=panel.firstElementChild;el.inert=true;
+   try{await fn();}catch(e){alert(mensajeClub(e));}finally{el.inert=false;}
+  }
+  if(vista==="lista"||vista==="saldo"){
+   const saldos=vista==="saldo",visibles=saldos?apuntes.filter(r=>r.saldo):recibos;
+   zona.innerHTML=`<div class="sc-box"><h3>${saldos?"Saldo disponible":"Cobrado en la temporada"} · ${eur(apuntes.reduce((n,r)=>n+(saldos?r.saldo:r.importe),0))}</h3>
+   <input type="search" aria-label="Buscar recibo" placeholder="Número, pagador, socio o referencia"></div>
+   ${visibles.map((r,i)=>`<article class="sc-box"><small>${numero(r)} · ${fecha(r.dia)} · ${medios[r.medio]}</small>
+    <h3>${esc(r.titular)} · ${eur(r.importe)}</h3><p>Pagador · ${esc(r.pagador)}</p>
+    ${r.anulado?`<strong>Anulado · ${esc(r.motivo)}</strong>`:""}
+    ${r.saldo?`<button class="text-button" data-uso>Aplicar saldo · ${eur(r.saldo)} →</button>`:""}
+    <details ${id===r.id?"open":""}><summary>Detalle y justificante</summary>
+     <p>${esc(r.destino)} · ${esc(r.referencia)} ${esc(r.notas)}</p>
+     ${r.lineas.map(l=>`<p>${esc(l.nombre)} · ${esc(l.titulo)} · ${eur(l.importe)}${l.inicial?"":" (saldo aplicado posteriormente)"}</p>`).join("")}
+     ${r.adjunto?'<button class="text-button" data-ver>Descargar justificante adjunto</button>':'<label>Adjuntar justificante<input type="file" accept="image/png,image/jpeg,application/pdf"></label>'}
+     ${r.anulado?"":'<button class="text-button" data-anula>Anular registro</button>'}
+    </details><button class="button button-outline" data-pdf>Descargar recibo PDF</button></article>`).join("")||"Sin registros."}`;
+   zona.querySelector("input[type=search]").oninput=e=>zona.querySelectorAll("article").forEach(el=>el.hidden=!normalizar(el.textContent).includes(normalizar(e.target.value)));
+   zona.querySelectorAll("article").forEach((el,i)=>{
+    const r=visibles[i];
+    el.querySelector("[data-pdf]").onclick=()=>operar(()=>pdf(r));
+    if(r.saldo)el.querySelector("[data-uso]").onclick=()=>pintar("usar",r.id);
+    if(r.adjunto)el.querySelector("[data-ver]").onclick=()=>operar(async()=>{
+     const f=resultadoClub(await clienteClub.rpc("mi_judo_justificante",{recibo:r.id}));
+     bajar(Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0)),f.tipo,numero(r)+"-justificante."+f.tipo.split("/")[1]);
+    });
+    else el.querySelector("input").onchange=e=>operar(async()=>{
+     const f=await archivo(e.target.files[0]);if(!f)return;
+     resultadoClub(await clienteClub.rpc("mi_judo_justificante",{recibo:r.id,archivo:f}));await cargar("lista",r.id);
+    });
+    if(!r.anulado)el.querySelector("[data-anula]").onclick=()=>operar(async()=>{
+     const razon=prompt("Anular "+numero(r)+" revierte todo su reparto y saldo. No devuelve dinero. Indica el motivo.");
+     if(!razon)return;
+     resultadoClub(await clienteClub.rpc("mi_judo_anular_cobro",{recibo:r.id,razon}));await cargar("lista",r.id);
+    });
+    if(r.id===id)el.scrollIntoView({block:"center"});
+   });return;
+  }
+  const op=crypto.randomUUID();
+  const opciones=[...socios.map(s=>["s"+s.id,s.nombre,s.nombre]),...familias.map(f=>["f"+f.id,"Familia · "+f.nombre,f.responsable])];
+  if(origen)seleccion=origen.alumno?"s"+origen.alumno:"f"+origen.unidad;
+  zona.innerHTML=`<form><section class="sc-box">
+   ${origen?`<h3>Aplicar saldo · ${numero(origen)}</h3><p>Disponible · ${eur(origen.saldo)}. No crea otro ingreso.</p>`:'<input type="search" name="buscar" placeholder="Buscar socio o familia" aria-label="Buscar socio o familia">'}
+   <label>Socio o unidad familiar<select name="titular" required ${origen?"disabled":""}></select></label>
+   <label>Fecha del cobro<input name="dia" type="date" required max="${hoy}" value="${origen?.dia||hoy}" ${origen?"readonly":""}></label>
+   ${origen?"":`<label>Persona que paga<input name="pagador" maxlength="160" required></label>
+   <label>Medio<select name="medio">${Object.entries(medios).map(([v,n])=>`<option value="${v}">${n}</option>`).join("")}</select></label>
+   <label>Caja o cuenta de destino<input name="destino" maxlength="100" required placeholder="Nombre de la caja o cuenta"></label>
+   <label>Importe recibido (€)<input type="number" step="0.01" min="0.01" max="9999999.99" inputmode="decimal" name="importe" required></label>`}
+   </section><section class="sc-box"><h3>Reparto entre cargos</h3><div data-lineas></div>
+   <p data-totales></p></section>
+   ${origen?"":`<details class="sc-box"><summary>Referencia y justificante</summary>
+    <label>Referencia de la operación<input name="referencia" maxlength="120"></label>
+    <label>Observaciones internas<input name="notas" maxlength="500"></label>
+    <label>Justificante · PDF, JPG o PNG hasta 2 MiB<input name="archivo" type="file" accept="image/jpeg,image/png,application/pdf"></label></details>`}
+   <button class="button button-dark" data-guardar-cobro>${origen?"Aplicar saldo":"Registrar cobro"}</button></form>`;
+  const form=zona.querySelector("form"),c=form.elements,lineas=form.querySelector("[data-lineas]");
+  const recibido=()=>origen?origen.saldo:dinero(c.importe);
+  const reparto=()=>[...lineas.querySelectorAll("input")].map(el=>({cargo:el.dataset.cargo,importe:dinero(el)})).filter(l=>l.importe>0);
+  function actualizar(){
+   const usado=reparto().reduce((n,l)=>n+l.importe,0),resto=recibido()-usado;
+   form.querySelector("[data-totales]").textContent="Aplicado · "+eur(usado)+(resto<0?" · Exceso de reparto "+eur(-resto):" · Saldo a favor "+eur(resto));
+   form.querySelector("[data-guardar-cobro]").disabled=resto<0||!seleccion||!!origen&&!usado;
+  }
+  function automatico(){
+   let queda=recibido();
+   lineas.querySelectorAll("input").forEach(el=>{const n=Math.min(Math.round(+el.max*100),Math.max(0,queda));el.value=n?(n/100).toFixed(2):"";queda-=n;});actualizar();
+  }
+  function pendientes(){
+   const ids=seleccion.startsWith("f")?miembros.filter(m=>m.unidad===seleccion.slice(1)&&m.desde<=c.dia.value&&(!m.hasta||m.hasta>=c.dia.value)).map(m=>m.alumno):[seleccion.slice(1)];
+   const lista=cargos.filter(g=>!g.anulado&&ids.includes(g.alumno)&&g.importe>(g.pagado||0)).reverse();
+   lineas.innerHTML=lista.length?`<p>Por defecto se cubren primero los más antiguos. Puedes modificar el reparto.</p>
+    <button class="text-button" type="button" data-auto>Repartir automáticamente</button>
+    ${lista.map(g=>`<label class="eco-fila"><b>${esc(g.detalle.nombre)}</b> · ${esc(g.detalle.titulo)}<br>Pendiente · ${eur(g.importe-(g.pagado||0))}
+    <input type="number" step="0.01" min="0" max="${(g.importe-(g.pagado||0))/100}" data-cargo="${g.id}" placeholder="0,00" inputmode="decimal"></label>`).join("")}`:seleccion?"Sin cargos pendientes. Los anticipos quedan a favor.":"Selecciona un socio o familia.";
+   if(lista.length)lineas.querySelector("button").onclick=automatico;
+   lineas.oninput=actualizar;automatico();
+  }
+  function rellenar(){
+   c.titular.replaceChildren(new Option("Selecciona…",""),...opciones.filter(o=>!c.buscar||normalizar(o.join(" ")).includes(normalizar(c.buscar.value))).map(o=>new Option(o[1],o[0])));
+   c.titular.value=seleccion;c.titular.onchange();
+  }
+  c.titular.onchange=()=>{
+   seleccion=c.titular.value;
+   if(!origen)c.pagador.value=opciones.find(o=>o[0]===seleccion)?.[2]||"";
+   pendientes();
+  };
+  if(!origen){c.buscar.oninput=()=>{seleccion="";rellenar();};c.importe.oninput=automatico;}
+  c.dia.onchange=pendientes;rellenar();
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const asignacion=reparto(),saldo=recibido()-asignacion.reduce((n,l)=>n+l.importe,0);
+   if(!confirm((origen?"Aplicar saldo":"Registrar "+eur(recibido()))+" · "+c.titular.selectedOptions[0].text+"\nRepartido "+eur(recibido()-saldo)+" · Queda a favor "+eur(saldo)+"\n¿Confirmar?"))return;
+   operar(async()=>{
+    const d=origen?{origen:origen.id,saldo:origen.saldo}:{dia:c.dia.value,pagador:c.pagador.value,medio:c.medio.value,destino:c.destino.value,
+     importe:recibido(),referencia:c.referencia.value,notas:c.notas.value,archivo:await archivo(c.archivo.files[0]),aceptar_saldo:saldo>0,
+     [seleccion.startsWith("s")?"alumno":"unidad"]:seleccion.slice(1)};
+    const id=resultadoClub(await clienteClub.rpc("mi_judo_registrar_cobro",{curso,datos:{...d,operacion:op,lineas:asignacion}}));
+    await cargar("lista",id);
+   });
+  };
+ }
+ await cargar();
+}

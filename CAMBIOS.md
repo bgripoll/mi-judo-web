@@ -1,3 +1,7 @@
+# Mi Judo 2.28.0 · Cobros y recibos
+
+Desde 2.27.0 ejecutar 20261212001300_cobros.sql antes de actualizar la web. Cobros individuales y familiares, anticipos, aplicaciones, justificantes privados, recibos PDF y anulación con motivo. Los pagos anteriores externos no se importan. La entrega incorpora pdf-lib 1.17.1 con su licencia.
+
 # Mi Judo 2.27.0 · Clases y cuotas
 
 Desde 2.26.0 ejecutar 20261212001200_cuotas.sql antes de actualizar la web. Gestión independiente de clases, simulación y confirmación de cargos, expediente económico y anulaciones. No se generan cargos al instalar. No incluye registro de cobros.
