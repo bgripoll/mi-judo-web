@@ -103,7 +103,7 @@ async function beneficiosClub(panel,estado){
      const s=persona.get(m.alumno);
      return `<section class="sc-box"><strong>${esc(s.nombre)}</strong><p>${vigente(m)?"Miembro":m.desde>dia?"Programado":"Baja"} · ${fecha(m.desde)} — ${fecha(m.hasta)}</p>
       ${vigente(m)?`<small>${s.activo?"Socio activo":"Sin alta activa"} · ${!s.federado?"Sin licencia confirmada":s.deportista==null?"Tipo pendiente":s.deportista?"Deportista":"Otra licencia"}</small>
-      ${s.federado?`<details><summary>Confirmar tipo de licencia</summary>${formulario("tipo",`<input name="alumno" type="hidden" value="${s.id}"><select name="deportista" required><option value="">Selecciona el tipo</option><option value="true">Tiene licencia de deportista</option><option value="false">Solo otras licencias</option></select>`,"Guardar tipo")}</details>`:""}`:""}
+      ${s.federado&&s.historica?`<details><summary>Confirmar tipo de licencia</summary>${formulario("tipo",`<input name="alumno" type="hidden" value="${s.id}"><select name="deportista" required><option value="">Selecciona el tipo</option><option value="true">Tiene licencia de deportista</option><option value="false">Solo otras licencias</option></select>`,"Guardar tipo")}</details>`:""}`:""}
       ${cerrar(m,"retirar")}</section>`;
     }).join("")||"Añade el primer miembro de la familia."}`;
    cuerpo.querySelector("[data-volver]").onclick=()=>{unidad="";refrescar();};

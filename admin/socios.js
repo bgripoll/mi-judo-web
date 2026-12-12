@@ -2,7 +2,7 @@
 
 async function sociosClub(panel,inicio,cargar,estado){
   const [filas,profesores,cuentas]=await Promise.all([
-    clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance,usuario,grados_aprobados(grado),temporadas_federadas(temporada,estado,licencia),vinculos_familiares(familiar)").order("apellidos"),
+    clienteClub.from("alumnos_club").select("id,nombre,apellidos,nacimiento,profesor,alcance,usuario,grados_aprobados(grado),temporadas_federadas(temporada,estado,licencia,modalidad),vinculos_familiares(familiar)").order("apellidos"),
     listarProfesoresSupabase(),
     clienteClub.from("cuentas_club").select("usuario,nombre").order("nombre")
   ]).then(([a,p,c])=>[resultadoClub(a),p,resultadoClub(c)]);
@@ -32,7 +32,7 @@ async function sociosClub(panel,inicio,cargar,estado){
     if(calendario(c)&&m?.temporada===c-1&&m.accion!=="baja")return "renovar";
     return "sin";
   }
-  const licencias={confirmada:"Confirmada",pendiente:"Pendiente",baja:"Baja",sin:"Sin registro"};
+  const licencias={...licenciasClub.estados,sin:"Sin registro",historica:"Por clasificar"};
   const socios=filas.map(a=>({
     ...a,nivel:Math.max(0,...a.grados_aprobados.map(g=>niveles.indexOf(texto(g.grado)))),
     docente:personas.get(a.profesor)||"Sin asignar",
@@ -42,9 +42,15 @@ async function sociosClub(panel,inicio,cargar,estado){
     return pares.map(([v,n])=>`<option value="${esc(String(v))}">${esc(n)}</option>`).join("");
   }
   const temporada=`<label>Temporada<select name="curso">${opciones(anios.map(y=>[y,curso(y)]))||'<option value="">Sin temporadas</option>'}</select></label>`;
-  const licencia=a=>a.temporadas_federadas.find(t=>String(t.temporada)===estado.curso)?.estado||"sin";
+  const registros=a=>a.temporadas_federadas.filter(t=>String(t.temporada)===estado.curso);
+  function coincide(a,k,tipo=""){
+    const elegidas=registros(a).filter(t=>!tipo||t.modalidad===tipo);
+    if(k==="sin")return !elegidas.length;
+    return elegidas.some(t=>!k||(k==="historica"?t.modalidad==="historica":t.estado===k));
+  }
+  const resumenLic=a=>registros(a).map(t=>(licenciasClub.tipos[t.modalidad]?.split(" · ")[0]||"Histórica")+" · "+licencias[t.estado]).join(" · ")||licencias.sin;
   function ir(filtro){
-    Object.assign(estado,{q:"",situacion:"",nivel:"",prof:"",lic:"",programa:"",vinculo:"",orden:"nombre",...filtro});
+    Object.assign(estado,{q:"",situacion:"",nivel:"",prof:"",lic:"",modalidad:"",programa:"",vinculo:"",orden:"nombre",...filtro});
     cargar("alumnos");
   }
   const nuevo='<button class="button button-dark" data-nuevo-socio>＋ Nuevo socio</button>';
@@ -76,7 +82,7 @@ async function sociosClub(panel,inicio,cargar,estado){
       zona.innerHTML=`<h3>Inscripciones · ${curso(c.temporada)}</h3><small>${fecha(c.inicio)} – ${fecha(c.fin)}</small>
         <div class="sc-grid">${Object.entries({activo:"Activos",baja:"De baja",renovar:"Por renovar",sin:"Sin inscripción"}).map(([k,t])=>
         `<button data-estado="${k}"><strong>${socios.filter(a=>situacion(a)===k).length}</strong>${t}</button>`).join("")}</div>
-        <button class="sc-link" data-falta>Activos sin registro de licencia <b>${socios.filter(a=>situacion(a)==="activo"&&licencia(a)==="sin").length} ›</b></button>`;
+        <button class="sc-link" data-falta>Activos sin registro de licencia <b>${socios.filter(a=>situacion(a)==="activo"&&coincide(a,"sin")).length} ›</b></button>`;
       zona.querySelectorAll("[data-estado]").forEach(b=>b.onclick=()=>ir({situacion:b.dataset.estado}));
       zona.querySelector("[data-falta]").onclick=()=>ir({situacion:"activo",lic:"sin"});
     }
@@ -84,10 +90,12 @@ async function sociosClub(panel,inicio,cargar,estado){
       estado.curso=sel.value;balance();
       const bloques=[
         ["Fichas de socios",socios.length,{}],
-        ["Licencias confirmadas",socios.filter(a=>licencia(a)==="confirmada").length,{lic:"confirmada"}],
+        ["Socios con licencia confirmada",socios.filter(a=>coincide(a,"confirmada")).length,{lic:"confirmada"}],
         ["Con familiar",socios.filter(a=>a.familia.length).length,{vinculo:"familia"}],
         ["Profesores autorizados",profesores.length,null],
-        ["Licencias pendientes",socios.filter(a=>licencia(a)==="pendiente").length,{lic:"pendiente"}],
+        ["Socios con licencia en trámite",socios.filter(a=>coincide(a,"tramite")).length,{lic:"tramite"}],
+        ["Socios con licencia por clasificar",socios.filter(a=>coincide(a,"historica")).length,{lic:"historica"}],
+        ["Socios con licencia pendiente",socios.filter(a=>coincide(a,"pendiente")).length,{lic:"pendiente"}],
         ["Sin profesor",socios.filter(a=>!a.profesor).length,{prof:"sin"}],
         ["Sin cuenta propia ni familiar",socios.filter(a=>!a.usuario&&!a.familia.length).length,{vinculo:"sin"}]
       ];
@@ -107,7 +115,7 @@ async function sociosClub(panel,inicio,cargar,estado){
       ["situacion","Situación del socio",Object.entries(situaciones)],
       ["nivel","Cinturón",gradosDocencia.map((n,i)=>[i,n])],
       ["prof","Profesor",[["sin","Sin asignar"],...[...new Set(socios.map(a=>a.profesor).filter(Boolean))].map(id=>[id,personas.get(id)||"Sin nombre"])]],
-      ["lic","Licencia",Object.entries(licencias)],["programa","Programa",Object.entries(alcancesEstudio)],
+      ["modalidad","Modalidad",Object.entries(licenciasClub.tipos)],["lic","Estado de licencia",Object.entries(licencias)],["programa","Programa",Object.entries(alcancesEstudio)],
       ["vinculo","Acceso",[["familia","Con familiar"],["propia","Con cuenta propia"],["sin","Sin cuenta ni familiar"]]],
       ["orden","Orden",[["nombre","Apellidos"],["grado","Cinturón"]]]
     ].map(([k,t,pares])=>`<label>${t}<select name="${k}">${k==="orden"?"":'<option value="">Todos</option>'}${opciones(pares)}</select></label>`).join("")}</div></details>
@@ -122,13 +130,13 @@ async function sociosClub(panel,inicio,cargar,estado){
     const f=estado;
     const visibles=socios.filter(a=>
       (!f.q||texto([a.nombre,a.apellidos,...a.familia,...a.temporadas_federadas.map(t=>t.licencia)].join(" ")).includes(texto(f.q)))&&
-      (!f.situacion||situacion(a)===f.situacion)&&(!f.prof||(a.profesor||"sin")===f.prof)&&(!f.nivel||String(a.nivel)===f.nivel)&&(!f.lic||licencia(a)===f.lic)&&
+      (!f.situacion||situacion(a)===f.situacion)&&(!f.prof||(a.profesor||"sin")===f.prof)&&(!f.nivel||String(a.nivel)===f.nivel)&&((!f.lic&&!f.modalidad)||coincide(a,f.lic,f.modalidad))&&
       (!f.programa||a.alcance===f.programa)&&(!f.vinculo||(f.vinculo==="familia"?a.familia.length:f.vinculo==="propia"?a.usuario:!a.usuario&&!a.familia.length)));
     if(f.orden==="grado")visibles.sort((a,b)=>a.nivel-b.nivel);
-    form.querySelector("small").textContent=visibles.length+" de "+socios.length+" · "+(f.curso?curso(f.curso):"Sin temporada")+(f.situacion?" · "+situaciones[f.situacion]:"");
+    form.querySelector("small").textContent=visibles.length+" de "+socios.length+" · "+(f.curso?curso(f.curso):"Sin temporada")+(f.situacion?" · "+situaciones[f.situacion]:"")+(f.modalidad?" · "+licenciasClub.tipos[f.modalidad]:"")+(f.lic?" · "+licencias[f.lic]:"");
     panel.querySelector("[data-resultados-socios]").innerHTML=visibles.map((a,i)=>`<button class="sc-socio" data-socio="${i}" style="--cinta:${a.nivel?grados[a.nivel-1].color:"#d5dfe6"}">
       <strong>${esc(a.nombre+" "+a.apellidos)}</strong><small>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</small>
-      <small>${situaciones[situacion(a)]} · ${a.nacimiento===null?"Datos pendientes · ":""}Licencia · ${licencias[licencia(a)]}${a.familia.length?" · Con familiar":""}</small></button>`).join("")||"<p>No hay coincidencias.</p>";
+      <small>${situaciones[situacion(a)]} · ${a.nacimiento===null?"Datos pendientes · ":""}Licencia · ${resumenLic(a)}${a.familia.length?" · Con familiar":""}</small></button>`).join("")||"<p>No hay coincidencias.</p>";
     panel.querySelectorAll("[data-socio]").forEach(b=>b.onclick=()=>abrir(visibles[b.dataset.socio]));
   }
   form.oninput=filtrar;form.onsubmit=e=>e.preventDefault();form.onreset=()=>setTimeout(filtrar,0);
@@ -182,16 +190,17 @@ async function sociosClub(panel,inicio,cargar,estado){
       }
     try{
       const datos=a?await datosFichaSupabase(a.id):null;
+      if(datos.temporadas.length)datos.precios=resultadoClub(await clienteClub.rpc("mi_judo_importes_licencias",{ficha:a.id}));
       if(a)a.nacimiento=resultadoClub(await clienteClub.from("alumnos_club").select("nacimiento").eq("id",a.id).single()).nacimiento;
       if(!zona.isConnected)return;
       zona.innerHTML=`<section class="sc-box"><h2>${a?esc(a.nombre+" "+a.apellidos):"Nuevo socio"}</h2>
       ${a?`<p>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</p>
       <div class="sc-tabs">${["Resumen","Datos","Familia","Deporte","Club"].map((n,i)=>`<button data-tab-socio="${i}">${n}</button>`).join("")}</div>
-      <div data-hoja>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),licencias[licencia(a)]],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
+      <div data-hoja>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),resumenLic(a)],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
       <div data-hoja hidden>${mostrarDatosFichaClub(a,datos,true)}<details><summary>Editar ficha</summary>${formularioFichaSupabase(a,profesores)}</details></div>
       <div data-hoja hidden>${a.familia.map(n=>`<p>${esc(n)}</p>`).join("")||"<p>Sin familiares vinculados.</p>"}<button class="text-button" data-abrir-familias>Gestionar vínculos →</button></div>
       <div data-hoja hidden><h3>Grados aprobados</h3>${listadoGradosFichaClub(datos.grados)}<h3>Licencias</h3>
-      ${datos.temporadas.map(t=>`<p>${curso(t.temporada)} · ${esc(t.federacion)} · ${licencias[t.estado]} · ${esc(t.licencia||"Sin número")}</p>`).join("")||"<p>Sin temporadas registradas.</p>"}${formularioHistorialSupabase(true)}</div><div data-hoja data-club-socio hidden></div>`:formularioFichaSupabase(null,profesores)}
+      ${datos.temporadas.map((t,i)=>licenciasClub.tarjeta(t,i,datos.precios)).join("")||"<p>Sin temporadas registradas.</p>"}${formularioHistorialSupabase(true)}</div><div data-hoja data-club-socio hidden></div>`:formularioFichaSupabase(null,profesores)}
       <p role="status"></p></section>`;
       const tabs=zona.querySelectorAll("[data-tab-socio]");
       tabs.forEach((b,i)=>b.onclick=()=>{
@@ -200,17 +209,14 @@ async function sociosClub(panel,inicio,cargar,estado){
       });
       fichaClub(a,zona.querySelector("[data-club-socio]"));
       const lic=zona.querySelector("[data-guardar-temporada]").elements;
-      function prepararLicencia(){
-        const t=datos.temporadas.find(t=>t.temporada===+lic.temporada.value);
-        lic.federacion.value=t?.federacion||"";
-        lic.licencia.value=t?.licencia||"";
-        lic.estado.value=t?.estado||"pendiente";
-      }
-      lic.temporada.value=estado.curso;lic.temporada.onchange=prepararLicencia;prepararLicencia();
-      tabs[estado.reabrir===a.id?4:0].click();
-      delete estado.reabrir;
+      lic.temporada.value=estado.curso;
+      tabs[estado.reabrir===a.id?(estado.deporte?3:4):0].click();
+      delete estado.reabrir;delete estado.deporte;
       if(a)zona.querySelector("[data-abrir-familias]").onclick=()=>cargar("familias");
-      conectarFichaSupabase(zona,a,datos,()=>cargar("alumnos"));
+      conectarFichaSupabase(zona,a,datos,res=>{
+        if(res?.licenciaGuardada){estado.reabrir=a.id;estado.deporte=true;}
+        return cargar("alumnos");
+      });
     }catch(e){zona.textContent=mensajeClub(e);}
   }
   panel.querySelector("[data-nuevo-socio]").onclick=()=>abrir(null);

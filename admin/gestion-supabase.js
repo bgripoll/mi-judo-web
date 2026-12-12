@@ -14,7 +14,7 @@ async function datosFichaSupabase(id){
   const [contacto,grados,temporadas,detalles]=await Promise.all([
     clienteClub.from("contactos_alumno").select("telefono,correo").eq("alumno",id).maybeSingle(),
     clienteClub.from("grados_aprobados").select("grado,fecha").eq("alumno",id).order("fecha",{ascending:false}),
-    clienteClub.from("temporadas_federadas").select("temporada,federacion,estado,licencia").eq("alumno",id).order("temporada",{ascending:false}),
+    clienteClub.from("temporadas_federadas").select(licenciasClub.campos).eq("alumno",id).order("temporada",{ascending:false}),
     clienteClub.rpc("mi_judo_detalles_ficha",{ficha:id})
   ]);
   return {contacto:resultadoClub(contacto),grados:resultadoClub(grados),temporadas:resultadoClub(temporadas),detalles:resultadoClub(detalles)};
@@ -33,7 +33,7 @@ function mostrarDatosFichaClub(ficha,datos,soloPersonales=false){
   if(soloPersonales)return listaDatosPerfil(campos);
   return `${listaDatosPerfil(campos)}
     <h3>Grados aprobados</h3><div data-grados-ficha>${listadoGradosFichaClub(datos.grados)}</div>
-    <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${escapeHTML(t.federacion)} · ${escapeHTML(t.estado)}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
+    <h3>Temporadas federadas</h3>${datos.temporadas.length?`<ul>${datos.temporadas.map(t=>`<li>${t.temporada}/${String(t.temporada+1).slice(-2)} · ${licenciasClub.titulo(t)} · ${escapeHTML(t.federacion)} · ${licenciasClub.estados[t.estado]}${t.licencia?" · "+escapeHTML(t.licencia):""}</li>`).join("")}</ul>`:"<p>Sin temporadas registradas.</p>"}`;
 }
 function panelMiFichaSupabase(){
   const {cuenta,roles,fichaPropia,fichasFamiliares,vistaFamiliar}=window.miJudoSesionReal;
@@ -424,12 +424,7 @@ function formularioHistorialSupabase(admin){
     <label>Grado<select name="grado">${gradosDocencia.map(g=>`<option>${escapeHTML(g)}</option>`).join("")}</select></label>
     <label>Fecha<input class="catalog-input" type="date" name="fecha" required></label><button class="button button-dark">Guardar grado</button>
     </form></details>`:""}
-    <details><summary>Registrar o editar licencia</summary><form class="club-form" data-guardar-temporada>
-    <label>Año inicial<input class="catalog-input" type="number" min="1900" max="2099" name="temporada" required></label>
-    <label>Federación<input class="catalog-input" name="federacion" required></label>
-    <label>Estado<select name="estado"><option value="pendiente">Pendiente</option><option value="confirmada">Confirmada</option><option value="baja">Baja</option></select></label>
-    <label>Licencia<input class="catalog-input" name="licencia"></label><button class="button button-dark">Guardar licencia</button>
-    </form></details>`;
+    ${licenciasClub.formulario(admin)}`;
 }
 function conectarEnvioClub(form,aviso,operar,actualizar){
   form?.addEventListener("submit",async e=>{
@@ -463,14 +458,7 @@ function conectarFichaSupabase(detalle,ficha,actuales,actualizar){
     resultadoClub(await (existe?tabla.update({fecha:datos.fecha}).eq("alumno",ficha.id).eq("grado",datos.grado).select().single()
       :tabla.insert({...datos,alumno:ficha.id})));
   },actualizar);
-  conectarEnvioClub(detalle.querySelector("[data-guardar-temporada]"),aviso,async datos=>{
-    const {temporada,...campos}=datos;
-    const anio=Number(temporada);
-    const tabla=clienteClub.from("temporadas_federadas");
-    const existe=actuales.temporadas.some(t=>t.temporada===anio);
-    resultadoClub(await (existe?tabla.update(campos).eq("alumno",ficha.id).eq("temporada",anio).select().single()
-      :tabla.insert({...campos,temporada:anio,alumno:ficha.id})));
-  },actualizar);
+  licenciasClub.conectar(detalle,ficha,actuales,actualizar);
 }
 async function pintarCuentasSupabase(destino){
   const cuentas=resultadoClub(await clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"));

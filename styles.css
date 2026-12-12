@@ -736,3 +736,8 @@ body[data-espacio-club=admin].en-gestion{padding-bottom:100px}
 .bf h3{margin:8px 0}
 .bf .eco-fila{margin:12px 0}
 .bf .eco-fila p{margin:6px 0}
+.lf-tarjeta{border:1px solid #d5e0e8;background:#f6fafb;border-radius:12px;padding:14px;margin:12px 0}
+.lf-tarjeta h4,.lf-tarjeta p{margin:6px 0}
+.lf-editor select{min-width:0;width:100%;max-width:100%}
+.lf-editor form{scroll-margin:88px}
+.lf-editor [role=alert]{color:#a22624}

@@ -39,9 +39,9 @@ const perfilAlumno={
         zona.innerHTML=this.trayectoria(historial);
       }
       if(id==="federacion"){
-        const temporadas=resultadoClub(await clienteClub.from("temporadas_federadas").select("temporada,federacion,estado,licencia").eq("alumno",a.id).order("temporada",{ascending:false}));
+        const temporadas=resultadoClub(await clienteClub.from("temporadas_federadas").select(licenciasClub.campos).eq("alumno",a.id).order("temporada",{ascending:false}));
         zona.innerHTML=temporadas.map(t=>`<article class="mp-caja"><h3>${t.temporada}/${String(t.temporada+1).slice(-2)}</h3>
-          ${listaDatosPerfil([["Federación",t.federacion],["Estado",({pendiente:"Pendiente",confirmada:"Confirmada",baja:"Baja"})[t.estado]],["Licencia",t.licencia]])}</article>`).join("")||"<p>No hay temporadas registradas.</p>";
+          ${listaDatosPerfil([["Modalidad",licenciasClub.titulo(t)],["Federación",t.federacion],["Estado",licenciasClub.estados[t.estado]],["Licencia",t.licencia],["Expedición",t.expedicion],["Caducidad",t.caducidad]])}</article>`).join("")||"<p>No hay temporadas registradas.</p>";
       }
       if(id==="datos"){
         const datos=await datosFichaSupabase(a.id);

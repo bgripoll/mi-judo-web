@@ -1,3 +1,7 @@
+# Mi Judo 2.26.0 · Licencias múltiples
+
+Desde 2.25.0 ejecutar 20261212001100_licencias.sql y actualizar la web a continuación. Clasificar las licencias históricas desde Socios → Deporte. Judo, defensa personal, monitor, entrenador y árbitro por temporada. Tarifa orientativa, coste del club, filtro por modalidad y estado y cómputo familiar sin duplicados. Sin generación de cargos.
+
 # Mi Judo 2.25.0 · Familias económicas y bonificaciones
 
 Desde 2.24.0 ejecutar 20261212001000_bonificaciones.sql antes de actualizar la web. Gestión administrativa de unidades económicas con vigencias, comprobación del mínimo familiar por concepto, revisión de regularizaciones y bonificaciones individuales. No modifica vínculos de acceso ni genera cobros.
