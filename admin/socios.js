@@ -12,7 +12,7 @@ async function sociosClub(panel,inicio,cargar,estado){
   const personas=new Map(cuentas.map(c=>[c.usuario,c.nombre]));
   const texto=s=>normalizar(s).replaceAll(" ","");
   const niveles=gradosDocencia.map(texto);
-  const {cursos=[],movimientos=[],hoy}=cal;
+  const {cursos=[],movimientos=[],hoy=new Date().toISOString().slice(0,10)}=cal;
   const historial=new Map();
   for(const m of movimientos){
     if(!historial.has(m.alumno))historial.set(m.alumno,[]);
@@ -34,7 +34,7 @@ async function sociosClub(panel,inicio,cargar,estado){
     if(calendario(c)&&m?.temporada===c-1&&m.accion!=="baja")return "renovar";
     return "sin";
   }
-  const licencias={...licenciasClub.estados,sin:"Sin registro",historica:"Por clasificar"};
+  const licencias={...licenciasClub.estados,sin:"Sin licencia registrada",historica:"Por clasificar"};
   const socios=filas.map(a=>({
     ...a,nivel:Math.max(0,...a.grados_aprobados.map(g=>niveles.indexOf(texto(g.grado)))),
     docente:personas.get(a.profesor)||"Sin asignar",
@@ -70,11 +70,18 @@ async function sociosClub(panel,inicio,cargar,estado){
     sel.parentElement.after(bloque);
     sel.parentElement.before(panel.querySelector(".rapidas31"));
     bloque.innerHTML=`<div data-balance></div><details><summary>Crear temporada del club</summary>
-      <form class="club-form"><p>Las fechas incluyen ambos días. No se renovará a nadie automáticamente.</p>
-      <label>Inicio<input class="catalog-input" type="date" name="desde" required></label>
-      <label>Fin<input class="catalog-input" type="date" name="hasta" required></label>
+      <form class="club-form"><p>La temporada del club y la federativa coinciden. Las renovaciones se registran por separado.</p>
+      <label>Año de inicio<input class="catalog-input" type="number" min="1900" max="2099" name="anio" required></label>
+      <output data-fechas-curso></output>
       <button class="button button-dark">Crear temporada</button><p role="status"></p></form></details>`;
-    conectarEnvioClub(bloque.querySelector("form"),bloque.querySelector("[role=status]"),async d=>{
+    const anio=bloque.querySelector("[name=anio]");
+    let propuesto=Number(hoy.slice(0,4))-(hoy.slice(5,7)<"09"?1:0);
+    while(calendario(propuesto)&&propuesto<2099)propuesto++;
+    anio.value=propuesto;
+    anio.oninput=()=>{bloque.querySelector("output").textContent=anio.validity.valid?"01/09/"+anio.value+" – 31/08/"+(+anio.value+1):"Revisa el año.";};
+    anio.oninput();
+    conectarEnvioClub(bloque.querySelector("form"),bloque.querySelector("[role=status]"),async ({anio})=>{
+      const d={desde:anio+"-09-01",hasta:(+anio+1)+"-08-31"};
       if(!confirm("¿Crear la temporada del "+fecha(d.desde)+" al "+fecha(d.hasta)+"? Comprueba las fechas antes de confirmar."))throw Error("Operación cancelada.");
       return resultadoClub(await clienteClub.rpc("mi_judo_abrir_temporada",d));
     },y=>{estado.curso=String(y);cargar("inicio");});
@@ -87,10 +94,9 @@ async function sociosClub(panel,inicio,cargar,estado){
       zona.innerHTML=`<h3>Inscripciones</h3><small>${fecha(c.inicio)} – ${fecha(c.fin)}</small>
         <div class="sc-grid">${Object.entries({activo:"Activos",baja:"De baja",renovar:"Por renovar",sin:"Sin inscripción"}).map(([k,t])=>
         `<button data-estado="${k}"><strong>${socios.filter(a=>situacion(a)===k).length}</strong>${t}</button>`).join("")}</div>
-        <button class="sc-link" data-falta>Activos sin registro de licencia <b>${socios.filter(a=>situacion(a)==="activo"&&coincide(a,"sin")).length} ›</b></button>`;
-      zona.querySelector("[data-falta]").hidden=!socios.some(a=>situacion(a)==="activo"&&coincide(a,"sin"));
+        <small>La licencia federativa es opcional, también para los alumnos de clases.</small>`;
       zona.querySelectorAll("[data-estado]").forEach(b=>b.onclick=()=>ir({situacion:b.dataset.estado}));
-      zona.querySelector("[data-falta]").onclick=()=>ir({situacion:"activo",lic:"sin"});
+
     }
     function resumen(){
       estado.curso=sel.value;balance();
@@ -175,7 +181,7 @@ async function sociosClub(panel,inicio,cargar,estado){
       if(inicio>fin)return "<p>La ficha no admite movimientos en estas fechas.</p>";
       return `<form class="club-form" data-movimiento="${accion}">
         <label>Fecha de ${acciones[accion].toLowerCase()}<input type="date" class="catalog-input" name="dia" min="${inicio}" max="${fin}" required></label>
-        <small>El movimiento se conserva en el historial. No modifica la licencia, los pagos ni el acceso a la app.</small>
+        <small>${accion==="baja"?"La baja suspende las clases activas. ":""}La licencia, los cobros anteriores y el acceso a la app se conservan.</small>
         <button class="button button-dark">Registrar ${acciones[accion].toLowerCase()}</button><p role="status"></p></form>`;
     };
     zona.innerHTML=`<h3>Inscripción del socio</h3>
@@ -194,7 +200,7 @@ async function sociosClub(panel,inicio,cargar,estado){
     if(!f)return;
     const operacion=f.dataset.movimiento;
     conectarEnvioClub(f,f.querySelector("[role=status]"),async({dia})=>{
-      if(!confirm(acciones[operacion]+" de "+a.nombre+" "+a.apellidos+" el "+fecha(dia)+" · "+curso(c.temporada)+". ¿Confirmar?"))throw Error("Sin cambios.");
+      if(!confirm(acciones[operacion]+" de "+a.nombre+" "+a.apellidos+" el "+fecha(dia)+" · "+curso(c.temporada)+(operacion==="baja"?". También se suspenderán las clases activas.":".")+" ¿Confirmar?"))throw Error("Sin cambios.");
       resultadoClub(await clienteClub.rpc("mi_judo_movimiento_socio",{ficha:a.id,curso:c.temporada,operacion,dia,revision:ultimo?.id||null}));
     },()=>{estado.reabrir=a.id;cargar("alumnos");});
   }

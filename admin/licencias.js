@@ -11,6 +11,7 @@ const licenciasClub={
   return `<details class="lf-editor"><summary>Registrar o editar licencia</summary>
    <form class="club-form" data-guardar-temporada>
     <label>Operación<select name="registro"><option value="">Nueva licencia</option></select></label>
+    <small>Licencia opcional · Del 1 de septiembre al 31 de agosto siguiente.</small>
     <label>Año inicial de la temporada<input class="catalog-input" type="number" min="1900" max="9998" name="temporada" required></label>
     <label>Modalidad<select name="modalidad" required><option value="">Selecciona modalidad</option>${opciones(this.tipos)}</select></label>
     <small data-nota-licencia></small>

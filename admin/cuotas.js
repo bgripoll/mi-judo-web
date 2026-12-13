@@ -55,14 +55,24 @@ async function cuotasClub(panel,estado,navegar){
    finally{el.inert=false;}
   }
   if(vista==="clases"){
+   const esSocio=id=>{
+    const m=cal.movimientos.find(m=>m.temporada===cursoId&&m.alumno===id&&m.fecha<=dia);
+    return !!m&&m.accion!=="baja";
+   };
    if(!ficha){
     const porSocio=new Map();
     for(const m of clases)if(m.dia<=dia&&!porSocio.has(m.alumno))porSocio.set(m.alumno,m.accion);
-    zona.innerHTML=`<p>Selecciona un socio para registrar un movimiento.</p>
-    ${socios.map(s=>`<button class="sc-socio" data-elegir="${s.id}"><strong>${esc(s.nombre)}</strong><small>${({alta:"En clases",reanudacion:"En clases",baja:"Baja",suspension:"Suspensión"})[porSocio.get(s.id)]||"Sin inscripción"}</small></button>`).join("")}`;
+    zona.innerHTML=`<p>Para iniciar o reanudar clases se requiere ser socio activo. La licencia federativa es opcional.</p>
+    ${socios.map(s=>`<button class="sc-socio" data-elegir="${s.id}"><strong>${esc(s.nombre)}</strong><small>${!esSocio(s.id)?"Sin alta de socio en esta fecha":({alta:"En clases",reanudacion:"En clases",baja:"Baja",suspension:"Suspensión"})[porSocio.get(s.id)]||"Sin inscripción"}</small></button>`).join("")}`;
     zona.querySelectorAll("[data-elegir]").forEach(b=>b.onclick=()=>{ficha=b.dataset.elegir;pintar();});return;
    }
    const posibles=!ultimo||ultimo.accion==="baja"?["alta"]:ultimo.accion==="suspension"?["reanudacion","baja"]:["suspension","baja"];
+   if(!esSocio(ficha)){
+    zona.innerHTML=`<section class="sc-box"><h3>${esc(nombre.get(ficha))}</h3><p>Sin alta de socio vigente el ${fecha(dia)}. Comprueba la fecha o registra el alta o renovación en Club.</p><button class="button button-dark" data-ir-club>Abrir ficha de socio</button></section>
+    <h3>Historial de clases</h3>${movimientos.map(m=>`<p>${fecha(m.dia)} · ${acciones[m.accion]}</p>`).join("")||"Sin movimientos."}`;
+    zona.querySelector("[data-ir-club]").onclick=()=>{estado.curso=String(cursoId);estado.reabrir=ficha;estado.tab=4;navegar("alumnos");};
+    return;
+   }
    zona.innerHTML=`<section class="sc-box"><h3>${esc(nombre.get(ficha))}</h3>
    <p>${vigente?"Último movimiento hasta la fecha elegida · "+acciones[vigente.accion]:"Sin inscripción en esa fecha"}</p>
    <form><label>Movimiento<select name="operacion">${opciones(posibles.map(k=>[k,acciones[k]]))}</select></label>

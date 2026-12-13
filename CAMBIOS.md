@@ -1,3 +1,10 @@
+# Mi Judo 2.31.3 · Socios y temporada común
+
+- Calendario de septiembre a agosto compartido por club y federación.
+- Alta de socio requerida para iniciar o reanudar clases y generar mensualidades. Suspensión de clases activas al causar baja en el club.
+- Federación opcional. Sin cambios automáticos en accesos, licencias o cobros anteriores.
+- Migración 20261213001800_temporada_socio.sql con consulta de calendarios previos.
+
 # Mi Judo 2.31.2 · Mejoras de administración
 
 - Imputación exclusiva de cobros desde expediente, actividades y cobros.
