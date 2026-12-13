@@ -1,3 +1,9 @@
+# Mi Judo 2.31.5 · Cargos automáticos
+
+- Activación por temporada para cuota de club, clases, licencias, campeonatos, cursos y exámenes.
+- Reglas compartidas con la emisión manual, control de duplicados y revisión de incidencias.
+- Comprobación mensual mediante pg_cron o al abrir Inicio de administración.
+
 # Mi Judo 2.31.4 · Gestión simplificada
 
 - Temporadas actual y siguiente automáticas al entrar en administración.

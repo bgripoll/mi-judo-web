@@ -97,7 +97,7 @@ async function cuotasClub(panel,estado,navegar){
    zona.innerHTML=`<section class="sc-box"><h3>Pendiente registrado · ${eur(suma(activos)-activos.reduce((n,x)=>n+(x.pagado||0),0))}</h3>
    <small>Toda la temporada · Solo cargos y pagos registrados en la aplicación.</small><br><button data-ir-cobro class="text-button">Cobrar varios cargos →</button><small></small></section>
    <input type="search" placeholder="Buscar socio o concepto" aria-label="Buscar cargo">
-   ${lista.map((t,i)=>`<article class="sc-box"><small>${fecha(t.dia)} · ${t.anulado?"Anulado":!t.importe?"Sin importe":t.pagado===t.importe?"Pagado":t.pagado?"Parcial":"Pendiente"}</small>
+   ${lista.map((t,i)=>`<article class="sc-box"><small>${t.detalle.automatico?"Automático · ":""}${fecha(t.dia)} · ${t.anulado?"Anulado":!t.importe?"Sin importe":t.pagado===t.importe?"Pagado":t.pagado?"Parcial":"Pendiente"}</small>
    <h3>${esc(nombre.get(t.alumno))}</h3>${esc(t.detalle.titulo)} · <b>${eur(t.importe)}</b>
    <p>${esc(t.detalle.detalle)} · Base ${eur(t.detalle.base)}</p>
    ${t.anulado?"Motivo · "+esc(t.motivo):t.pagado?`Pagado · ${eur(t.pagado)} · Pendiente · ${eur(t.importe-t.pagado)}`:`<button class="text-button" data-anular="${i}">Anular cargo</button>`}
@@ -150,4 +150,54 @@ async function cuotasClub(panel,estado,navegar){
   };
  }
  await cargar();
+}
+
+async function automaticosClub(panel,estado,navegar){
+ const cal=resultadoClub(await clienteClub.rpc("mi_judo_temporadas"));
+ const curso=Number(estado.curso||cal.cursos[0].temporada);
+ const esc=x=>escapeHTML(String(x??""));
+ const opciones=[
+ ["club","Cuota del club","Una por temporada al dar de alta o renovar."],
+ ["clases","Clases","Primera cuota según el alta y después cada día 1 para alumnos activos."],
+ ["licencias","Licencias","Al registrar una licencia nueva por modalidad."],
+ ["campeonato","Campeonatos","Al inscribir en una actividad con tarifa de campeonato."],
+ ["curso","Cursos","Al inscribir en una actividad con tarifa de curso."],
+ ["examen","Derechos de examen","Al cerrar el acta, sea apto o no apto."]];
+ const pedir=async(accion,datos={})=>resultadoClub(await clienteClub.rpc("mi_judo_automaticos",{curso,accion,datos}));
+ function pintar(d,mensaje=""){
+  const pendientes=d.ordenes.filter(o=>o.estado==="revisar");
+  const fila=o=>`<article class="sc-box"><b>${esc(o.nombre)}</b> · ${esc(o.concepto)} ${o.importe==null?"":(o.importe/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"})}
+   <p>${esc(o.dia.split("-").reverse().join("/"))} · ${esc(o.estado)} ${esc(o.referencia)}</p>${esc(o.motivo)}
+   ${o.estado==="revisar"&&!d.cerrado?`<div><button class="chip31" data-reintentar="${esc(o.id)}">Reintentar</button> <button class="text-button" data-descartar="${esc(o.id)}">Descartar con motivo</button></div>`:""}</article>`;
+  panel.innerHTML=`<section class="sc-box"><h2>Cargos automáticos</h2>
+   <select aria-label="Temporada">${cal.cursos.map(c=>`<option value="${+c.temporada}" ${curso===+c.temporada?"selected":""}>${+c.temporada} / ${+c.temporada+1}</option>`).join("")}</select>
+   <p role="status">${esc(mensaje)}</p>
+   <p>${d.cerrado?"Temporada cerrada.":"Solo se aplicará a nuevas operaciones. Los cobros se registran aparte."}</p>
+   <button class="chip31" data-ir="economia">Ver tarifas y calendario</button>
+   <button class="chip31" data-ir="beneficios">Bonificaciones</button></section>
+   ${pendientes.length?`<h3>Por resolver (${pendientes.length})</h3><p>Corrige el motivo y pulsa Reintentar para generar el cargo.</p>${pendientes.map(fila).join("")}`:""}
+   <section class="sc-box"><h3>Conceptos activos · ${d.reglas.length} de 6</h3>
+   ${opciones.map(([id,n,t])=>`<label style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ddd;cursor:pointer"><input style="width:22px;height:22px;flex:none" type="checkbox" value="${id}" ${d.reglas.includes(id)?"checked":""} ${d.cerrado?"disabled":""}><span><b>${n}</b><br><small>${t}</small></span></label>`).join("")}
+   <p>${d.cron?"Comprobación diaria programada.":"Sin programación diaria. Abre Inicio de administración cada mes para generar las cuotas."}
+   ${d.reglas.includes("clases")&&d.siguiente&&d.siguiente<=cal.cursos.find(c=>+c.temporada===curso).fin?"Próximo lote · "+esc(d.siguiente.split("-").reverse().join("/")):""}</p>
+   ${d.cerrado?"":'<button class="button button-dark" data-reglas>Guardar reglas</button>'}</section>
+   <section class="sc-box"><button class="chip31" data-ir="cuotas">Consultar o anular cargos</button>
+   <details><summary>Últimas operaciones (hasta 100, pendientes primero)</summary>${d.ordenes.filter(o=>o.estado!=="revisar").map(fila).join("")||"Sin operaciones."}</details></section>`;
+  const q=s=>panel.querySelector(s);
+  q("select").onchange=e=>{estado.curso=e.target.value;navegar("automaticos");};
+  panel.querySelectorAll("[data-ir]").forEach(b=>b.onclick=()=>navegar(b.dataset.ir));
+  async function enviar(accion,datos){
+   panel.inert=true;
+   try{const nuevo=await pedir(accion,datos);pintar(nuevo,nuevo.ordenes.some(o=>o.id===datos.id&&o.estado==="revisar")?"Sigue pendiente. Comprueba el motivo.":"Cambios guardados.");}
+   catch(e){q("[role=status]").textContent=e.message;}
+   finally{panel.inert=false;panel.scrollIntoView();}
+  }
+  if(q("[data-reglas]"))q("[data-reglas]").onclick=()=>{
+   const reglas=Array.from(panel.querySelectorAll("input:checked"),i=>i.value);
+   if(confirm("¿Guardar las reglas de "+curso+"/"+(curso+1)+"? No se recalcularán cargos anteriores. Las mensualidades periódicas empiezan el primer día de mes disponible."))enviar("guardar",{reglas,revision:d.revision});
+  };
+  panel.querySelectorAll("[data-reintentar]").forEach(b=>b.onclick=()=>enviar("reintentar",{id:b.dataset.reintentar}));
+  panel.querySelectorAll("[data-descartar]").forEach(b=>b.onclick=()=>{const motivo=prompt("¿Por qué se descarta este cargo?");if(motivo)enviar("descartar",{id:b.dataset.descartar,motivo});});
+ }
+ pintar(await pedir("ver"));
 }

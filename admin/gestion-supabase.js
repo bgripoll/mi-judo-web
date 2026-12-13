@@ -115,7 +115,7 @@ function panelGestionSupabase(){
   if(!admin)return '<div id="gestion-real-contenido" class="gestion-contenido panel-docente"></div>';
   const grupos=[
     ["Club",[["inicio","Inicio"],["alumnos","Socios","alumnos licencias alta renovación"],["actividades","Actividades y palmarés","competiciones campeonatos medallas"],["profesores","Profesores y asignaciones"],["avisos","Avisos del club","comunicación"]]],
-    ["Economía",[["cobros","Cobros y recibos","pagos saldo"],["cuotas","Clases y cargos","cargos mensualidades expediente"],["tesoreria","Tesorería y cuentas","gastos ingresos banco caja federación"],["informes","Informes y cierre","balance pendientes asamblea"],["economia","Tarifas y calendario","precios"],["beneficios","Bonificaciones familiares e individuales","descuentos ayudas"]]],
+    ["Economía",[["cobros","Cobros y recibos","pagos saldo"],["cuotas","Clases y cargos","cargos mensualidades expediente"],["automaticos","Cargos automáticos","mensualidades reglas"],["tesoreria","Tesorería y cuentas","gastos ingresos banco caja federación"],["informes","Informes y cierre","balance pendientes asamblea"],["economia","Tarifas y calendario","precios"],["beneficios","Bonificaciones familiares e individuales","descuentos ayudas"]]],
     ["Accesos",[["cuentas","Usuarios y roles","permisos"],["invitaciones","Invitaciones"],["solicitudes","Solicitudes de registro"],["familias","Vínculos familiares","acceso tutores"]]],
     ["Administración",[["contenidos","Contenidos","técnicas kihon filosofía citas"],["historial","Historial de cambios"]]]
   ];
@@ -193,11 +193,22 @@ async function iniciarGestionSupabase(){
     try {
       preparacion??=clienteClub.rpc("mi_judo_calendario_auto").then(resultadoClub).catch(e=>{preparacion=null;throw e;});
       const vigente=await preparacion;
+      if(admin&&apartado==="inicio"&&Number.isInteger(vigente)){
+        const aviso=document.createElement("button");
+        aviso.className="button button-dark";
+        aviso.onclick=()=>{estado.curso=String(vigente);cargar("automaticos");};
+        try{
+          const info=resultadoClub(await clienteClub.rpc("mi_judo_automaticos",{curso:vigente,accion:"procesar"}));
+          if(info?.pendientes)aviso.textContent="Revisar cargos automáticos ("+info.pendientes+") →";
+        }catch{aviso.textContent="No se han podido comprobar los cargos automáticos. Revisar →";}
+        if(aviso.textContent&&panel.isConnected)retorno.append(aviso);
+      }
       if(!panel.isConnected)return;
       if(Number.isInteger(vigente)&&!estado.curso)estado.curso=String(vigente);
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(panel);
       else if(apartado==="economia"&&admin)await economiaClub(panel,estado);
       else if(apartado==="beneficios"&&admin)await beneficiosClub(panel,estado);
+      else if(apartado==="automaticos"&&admin)await automaticosClub(panel,estado,cargar);
       else if(apartado==="cuotas"&&admin)await cuotasClub(panel,estado,cargar);
       else if(apartado==="cobros"&&admin)await cobrosClub(panel,estado,cargar);
       else if(apartado==="tesoreria"&&admin)await tesoreriaClub(panel,estado,cargar);
