@@ -116,11 +116,10 @@ async function tesoreriaClub(panel,estado,navegar){
      <details><summary>Documento y opciones</summary>
      ${m.adjunto?'<button class="text-button" data-archivo>Descargar justificante</button>':'<label>Adjuntar documento<input type="file" accept="image/png,image/jpeg,application/pdf"></label>'}
      ${m.anulado?"":m.tipo==="cobro"?"Gestiona el recibo desde Cobros y recibos.":'<button class="text-button" data-anular-tes>Anular movimiento</button>'}</details></article>`).join("")||"<p>Sin movimientos.</p>"}`;
-   function filtrar(){
-    const a=zona.querySelector("[data-filtro]").value,k=zona.querySelector("[data-clase]").value,q=normalizar(zona.querySelector("input").value);
-    zona.querySelectorAll("article").forEach((el,i)=>{const m=libro[i];el.hidden=!!((a&&a!==m.cuenta&&a!==m.destino)||(k&&m.tipo!==k)||!normalizar(el.textContent).includes(q));});
-   }
-   zona.oninput=filtrar;
+   paginarArticulosClub(zona,zona,(el,i)=>{
+    const a=zona.querySelector("[data-filtro]").value,k=zona.querySelector("[data-clase]").value,q=normalizar(zona.querySelector("input").value),m=libro[i];
+    return (!a||a===m.cuenta||a===m.destino)&&(!k||m.tipo===k)&&normalizar(el.textContent).includes(q);
+   });
    zona.querySelectorAll("article").forEach((el,i)=>{
     const m=libro[i],rpc=m.tipo==="cobro"?"mi_judo_justificante":"mi_judo_documento_tes";
     if(m.adjunto)el.querySelector("button").onclick=()=>operar(async()=>{

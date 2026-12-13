@@ -57,6 +57,7 @@ function iniciarFilosofiaClub(aviso){
       const anterior=leerContenidoClub(tipo.value,entrada.value);
       await guardarContenidoClub(tipo.value,entrada.value,valor,revision);
       pintarTexto();
+      delete contenidoForm.dataset.editando;
       aviso.textContent=valor===null?"Texto original restaurado.":"Cambio guardado. Ya puedes consultarlo en Mi estudio.";
     } catch(error) {
       aviso.textContent=error.message||"El navegador no ha podido guardar el cambio.";
@@ -199,7 +200,7 @@ function iniciarGestorCitas(aviso){
       const cita={id:idCita??"club-"+Date.now(),texto:texto.value.trim(),autor:autor.value.trim(),fuente:enlace,activa:activa.checked};
       const actualizadas=idCita?citas.map(item=>item.id===idCita?cita:item):[...citas,cita];
       await publicarContenidoCompartido("citas","lista",actualizadas,revision);
-      formulario.hidden=true;
+      formulario.hidden=true;delete formulario.dataset.editando;
       pintar();
       document.getElementById("nueva-cita-club").focus();
       aviso.textContent="Cita guardada.";
@@ -208,7 +209,7 @@ function iniciarGestorCitas(aviso){
     }
   });
   formulario.querySelector("[data-cancelar-cita]").addEventListener("click",()=>{
-    formulario.hidden=true;
+    formulario.hidden=true;delete formulario.dataset.editando;
     document.getElementById("nueva-cita-club").focus();
   });
   pintar();

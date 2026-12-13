@@ -52,6 +52,7 @@ async function cobrosClub(panel,estado,navegar){
   if(r.anulado)fila("Sin efecto. Este recibo fue anulado.","",true);
   bajar(await doc.save(),"application/pdf",numero(r)+".pdf");
  }
+ let objetivo=estado.cargoObjetivo||null;delete estado.cargoObjetivo;
  let curso=+estado.curso;
  if(!cursos.some(c=>c.temporada===curso))curso=(cursos.find(c=>c.inicio<=hoy&&c.fin>=hoy)||cursos[0]).temporada;
  let datos,turno=0,seleccion=estado.cobrar?"s"+estado.cobrar:"";delete estado.cobrar;
@@ -94,7 +95,7 @@ async function cobrosClub(panel,estado,navegar){
      ${r.adjunto?'<button class="text-button" data-ver>Descargar justificante adjunto</button>':'<label>Adjuntar justificante<input type="file" accept="image/png,image/jpeg,application/pdf"></label>'}
      ${r.anulado?"":'<button class="text-button" data-anula>Anular registro</button>'}
     </details><button class="button button-outline" data-pdf>Descargar recibo PDF</button></article>`).join("")||"Sin registros."}`;
-   zona.querySelector("input[type=search]").oninput=e=>zona.querySelectorAll("article").forEach(el=>el.hidden=!normalizar(el.textContent).includes(normalizar(e.target.value)));
+   paginarArticulosClub(zona,zona.querySelector("input[type=search]"),el=>normalizar(el.textContent).includes(normalizar(zona.querySelector("input[type=search]").value)));
    zona.querySelectorAll("article").forEach((el,i)=>{
     const r=visibles[i];
     el.querySelector("[data-pdf]").onclick=()=>operar(()=>pdf(r));
@@ -140,24 +141,49 @@ async function cobrosClub(panel,estado,navegar){
   function actualizar(){
    const usado=reparto().reduce((n,l)=>n+l.importe,0),resto=recibido()-usado;
    form.querySelector("[data-totales]").textContent="Aplicado · "+eur(usado)+(resto<0?" · Exceso de reparto "+eur(-resto):" · Saldo a favor "+eur(resto));
-   form.querySelector("[data-guardar-cobro]").disabled=resto<0||!seleccion||!!origen&&!usado;
+   form.querySelector("[data-guardar-cobro]").disabled=!!lineas.dataset.noDisponible||resto<0||!seleccion||!!(origen||lineas.querySelector("[data-unico]")?.value)&&!usado;
   }
+  let manual=false;
   function automatico(){
+   manual=false;
+   const elegido=lineas.querySelector("[data-unico]")?.value||"";
+   lineas.querySelectorAll("[data-cargo]").forEach(x=>{x.disabled=!!elegido&&x.dataset.cargo!==elegido;});
    let queda=recibido();
-   lineas.querySelectorAll("input").forEach(el=>{const n=Math.min(Math.round(+el.max*100),Math.max(0,queda));el.value=n?(n/100).toFixed(2):"";queda-=n;});actualizar();
+   lineas.querySelectorAll("input").forEach(el=>{const n=el.disabled?0:Math.min(Math.round(+el.max*100),Math.max(0,queda));el.value=n?(n/100).toFixed(2):"";queda-=n;});actualizar();
   }
   function pendientes(){
    const ids=seleccion.startsWith("f")?miembros.filter(m=>m.unidad===seleccion.slice(1)&&m.desde<=c.dia.value&&(!m.hasta||m.hasta>=c.dia.value)).map(m=>m.alumno):[seleccion.slice(1)];
    const aviso=form.querySelector("[data-revisar-act]"),actividad=estado.origen;
    aviso.hidden=!!origen||!actividad?.actividad||actividad.curso!==curso||seleccion!=="s"+actividad.alumno;
-   if(!aviso.hidden)aviso.textContent="ACT-"+actividad.numero+" · "+actividad.nombre+". El reparto automático empieza por los cargos más antiguos. Revisa el importe asignado a esta actividad antes de confirmar.";
    const lista=cargos.filter(g=>!g.anulado&&ids.includes(g.alumno)&&g.importe>(g.pagado||0)).reverse();
-   lineas.innerHTML=lista.length?`<p>Por defecto se cubren primero los más antiguos. Puedes modificar el reparto.</p>
-    <button class="text-button" type="button" data-auto>Repartir automáticamente</button>
+   const anterior=lineas.querySelector("[data-unico]")?.value;
+   const deseado=objetivo||(!aviso.hidden?lista.find(g=>g.actividad_id===actividad.actividad)?.id:null);
+   objetivo=null;
+   if(!aviso.hidden)aviso.textContent="ACT-"+actividad.numero+" · "+actividad.nombre;
+   lineas.innerHTML=lista.length?`<label>Destino del pago<select data-unico><option value="">Repartir por antigüedad</option>
+    ${lista.map(g=>`<option value="${esc(g.id)}">${esc(g.detalle.nombre)} · ${esc(g.detalle.titulo)} · ${eur(g.importe-(g.pagado||0))}</option>`).join("")}</select></label>
+    <p data-ayuda-pago></p>
+    <button class="text-button" type="button" data-auto>Recalcular reparto</button>
     ${lista.map(g=>`<label class="eco-fila"><b>${esc(g.detalle.nombre)}</b> · ${esc(g.detalle.titulo)}<br>Pendiente · ${eur(g.importe-(g.pagado||0))}
     <input type="number" step="0.01" min="0" max="${(g.importe-(g.pagado||0))/100}" data-cargo="${g.id}" placeholder="0,00" inputmode="decimal"></label>`).join("")}`:seleccion?"Sin cargos pendientes. Los anticipos quedan a favor.":"Selecciona un socio o familia.";
-   if(lista.length)lineas.querySelector("button").onclick=automatico;
-   lineas.oninput=actualizar;automatico();
+   const sel=lineas.querySelector("[data-unico]");
+   if(sel){
+    const elegido=deseado||anterior;
+    if(lista.some(g=>g.id===elegido))sel.value=elegido;
+    if(deseado&&!sel.value||!aviso.hidden&&!deseado&&!anterior){
+     sel.prepend(new Option("Cargo no disponible. Elige otro destino.","pendiente"));
+     sel.value="pendiente";sel.setCustomValidity("Selecciona expresamente un destino para el cobro.");
+    }
+    const ayuda=()=>lineas.querySelector("[data-ayuda-pago]").textContent=sel.value?"Solo se aplicará al cargo elegido. El exceso quedará como saldo a favor.":"Primero se cubren los cargos más antiguos. Puedes ajustar el reparto.";
+    ayuda();
+    sel.onchange=()=>{sel.setCustomValidity("");ayuda();automatico();};
+    lineas.querySelector("button").onclick=automatico;
+   }else if(deseado||!aviso.hidden){
+    lineas.textContent="El cargo solicitado ya no está pendiente. Vuelve al expediente para revisarlo.";
+    lineas.dataset.noDisponible="1";
+   }
+   if(lista.length||!seleccion)delete lineas.dataset.noDisponible;
+   lineas.oninput=e=>{if(e.target.matches("[data-cargo]")){manual=true;actualizar();}};automatico();
   }
   function rellenar(){
    c.titular.replaceChildren(new Option("Selecciona…",""),...opciones.filter(o=>!c.buscar||normalizar(o.join(" ")).includes(normalizar(c.buscar.value))).map(o=>new Option(o[1],o[0])));
@@ -168,12 +194,14 @@ async function cobrosClub(panel,estado,navegar){
    if(!origen)c.pagador.value=opciones.find(o=>o[0]===seleccion)?.[2]||"";
    pendientes();
   };
-  if(!origen){c.buscar.oninput=()=>{seleccion="";rellenar();};c.importe.oninput=automatico;}
+  if(!origen){c.buscar.oninput=()=>{seleccion="";rellenar();};c.importe.oninput=()=>manual?actualizar():automatico();}
   c.dia.onchange=pendientes;rellenar();
   form.onsubmit=e=>{
    e.preventDefault();
    const asignacion=reparto(),saldo=recibido()-asignacion.reduce((n,l)=>n+l.importe,0);
-   if(!confirm((origen?"Aplicar saldo":"Registrar "+eur(recibido()))+" · "+c.titular.selectedOptions[0].text+"\nRepartido "+eur(recibido()-saldo)+" · Queda a favor "+eur(saldo)+"\n¿Confirmar?"))return;
+   const elegido=lineas.querySelector("[data-unico]");
+   if(elegido?.value&&(!asignacion.length||asignacion.some(x=>x.cargo!==elegido.value)))return;
+   if(!confirm((origen?"Aplicar saldo":"Registrar "+eur(recibido()))+" · "+c.titular.selectedOptions[0].text+(elegido?.value?"\nSolo para "+elegido.selectedOptions[0].text:"")+"\nRepartido "+eur(recibido()-saldo)+" · Queda a favor "+eur(saldo)+"\n¿Confirmar?"))return;
    operar(async()=>{
     const d=origen?{origen:origen.id,saldo:origen.saldo}:{dia:c.dia.value,pagador:c.pagador.value,medio:c.medio.value,destino:c.destino.value,
      importe:recibido(),referencia:c.referencia.value,notas:c.notas.value,archivo:await archivo(c.archivo.files[0]),aceptar_saldo:saldo>0,

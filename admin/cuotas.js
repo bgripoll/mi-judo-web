@@ -89,9 +89,14 @@ async function cuotasClub(panel,estado,navegar){
    ${lista.map((t,i)=>`<article class="sc-box"><small>${fecha(t.dia)} · ${t.anulado?"Anulado":!t.importe?"Sin importe":t.pagado===t.importe?"Pagado":t.pagado?"Parcial":"Pendiente"}</small>
    <h3>${esc(nombre.get(t.alumno))}</h3>${esc(t.detalle.titulo)} · <b>${eur(t.importe)}</b>
    <p>${esc(t.detalle.detalle)} · Base ${eur(t.detalle.base)}</p>
-   ${t.anulado?"Motivo · "+esc(t.motivo):t.pagado?`Pagado · ${eur(t.pagado)} · Pendiente · ${eur(t.importe-t.pagado)}`:`<button class="text-button" data-anular="${i}">Anular cargo</button>`}</article>`).join("")||"Sin cargos."}`;
+   ${t.anulado?"Motivo · "+esc(t.motivo):t.pagado?`Pagado · ${eur(t.pagado)} · Pendiente · ${eur(t.importe-t.pagado)}`:`<button class="text-button" data-anular="${i}">Anular cargo</button>`}
+   ${!t.anulado&&t.importe>(t.pagado||0)?`<button class="chip31" data-este-cargo="${i}">Cobrar este cargo</button>`:""}</article>`).join("")||"Sin cargos."}`;
+   zona.querySelectorAll("[data-este-cargo]").forEach(b=>b.onclick=()=>{
+    const t=lista[b.dataset.esteCargo];estado.curso=String(cursoId);estado.cobrar=t.alumno;estado.cargoObjetivo=t.id;
+    navegar("cobros");
+   });
    zona.querySelector("[data-ir-cobro]").onclick=()=>{estado.curso=String(cursoId);estado.cobrar=ficha;navegar("cobros");};
-   zona.querySelector("input").oninput=e=>zona.querySelectorAll("article").forEach(el=>el.hidden=!normalizar(el.textContent).includes(normalizar(e.target.value)));
+   paginarArticulosClub(zona,zona.querySelector("input"),el=>normalizar(el.textContent).includes(normalizar(zona.querySelector("input").value)));
    zona.querySelectorAll("[data-anular]").forEach(b=>b.onclick=()=>{
     const t=lista[b.dataset.anular],razon=prompt("Anular "+t.detalle.titulo+" de "+nombre.get(t.alumno)+" · "+eur(t.importe)+". Indica el motivo.");
     if(razon)guardar("mi_judo_anular_cargo",{cargo:t.id,razon},"Cargo anulado. Se conserva en el historial.");

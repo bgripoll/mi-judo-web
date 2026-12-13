@@ -136,6 +136,7 @@ async function iniciarGestionSupabase(){
   if(!destino||!puedeEnsenarSupabase())return;
   const admin=puedeAdministrarSupabase();
   if(!admin)return iniciarPanelDocente(destino);
+  protegerClub(destino);
   const estado={},menu=estudio.querySelector(".gestion-menu"),movil=matchMedia("(max-width: 700px)");
   const lateral=estudio.querySelector("[data-lateral]"),dialogo=estudio.querySelector(".menu31");
   const buscar=menu.querySelector("[data-busca-menu]"),mas=estudio.querySelector("[data-mas-club]");
@@ -218,7 +219,7 @@ async function iniciarGestionSupabase(){
       if(dialogo.open)dialogo.close();
       window.scrollTo(0,0);return;
     }
-    if(destino.querySelector("[data-borrador-tarifas]")&&!confirm("¿Salir sin guardar las tarifas?"))return;
+
     delete estado.origen;cargar(ruta);
   });
   mostrarAvisoPendientesClub();
@@ -516,15 +517,18 @@ function busquedaAdmin(lista,etiqueta,selector="li"){
   const input=document.createElement("input"),n=document.createElement("small");
   input.type="search";input.className="catalog-input";input.placeholder=etiqueta;input.setAttribute("aria-label",etiqueta);
   n.setAttribute("role","status");
-  lista.before(input,n);
-  input.oninput=()=>{
-    const q=normalizar(input.value);
-    for(const item of items)item.hidden=!normalizar(item.textContent).includes(q);
-    n.textContent=q?items.filter(item=>!item.hidden).length+" de "+items.length:"";
-  };
+  const pag=document.createElement("div");lista.before(input,n,pag);
+  function pintar(p){
+    const q=normalizar(input.value),visibles=items.filter(item=>normalizar(item.textContent).includes(q));
+    items.forEach(item=>item.hidden=true);
+    visibles.slice(p*25,p*25+25).forEach(item=>item.hidden=false);
+    n.textContent=q?visibles.length+" de "+items.length:"";
+    paginasClub(pag,visibles.length,p,25,pintar);
+  }
+  input.oninput=()=>pintar(0);pintar(0);
 }
 async function pintarCuentasSupabase(destino){
-  const cuentas=resultadoClub(await clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"));
+  const cuentas=resultadoClub(await bloquesClub(()=>clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)",{count:"exact"}).order("nombre"),"usuario"));
   const sesion=window.miJudoSesionReal;
   const esSuper=sesion.roles.includes("superadministrador");
   destino.innerHTML=`<section class="catalog-card"><h2>Usuarios y roles</h2><ul class="perfil-historial">${cuentas.map((c,i)=>
@@ -614,8 +618,8 @@ async function pintarSolicitudesSupabase(destino){
 
 async function pintarVinculosSupabase(destino,seleccion=""){
   const [alumnos,cuentas,vinculos,familiares]=await Promise.all([
-    clienteClub.from("alumnos_club").select("id,nombre,apellidos").order("apellidos"),
-    clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)").order("nombre"),
+    bloquesClub(()=>clienteClub.from("alumnos_club").select("id,nombre,apellidos",{count:"exact"}).order("apellidos"),"id"),
+    bloquesClub(()=>clienteClub.from("cuentas_club").select("usuario,nombre,autorizada,roles_club(rol)",{count:"exact"}).order("nombre"),"usuario"),
     clienteClub.from("vinculos_familiares").select("familiar,alumno"),clienteClub.rpc("mi_judo_familias_activas")
   ]).then(respuestas=>respuestas.map(resultadoClub));
 
@@ -697,7 +701,7 @@ async function listarProfesoresSupabase(){
 async function pintarProfesoresSupabase(destino,busqueda=""){
   const [profesores,alumnos]=await Promise.all([
     listarProfesoresSupabase(),
-    clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor").order("apellidos").then(resultadoClub)
+    bloquesClub(()=>clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor",{count:"exact"}).order("apellidos"),"id").then(resultadoClub)
   ]);
   const grupos=[...profesores.map(p=>[p.usuario,p.cuentas_club.nombre]),["","Sin profesor activo"]];
   destino.innerHTML=`<section class="catalog-card"><h2>Profesores y asignaciones</h2>
@@ -733,8 +737,8 @@ async function pintarProfesoresSupabase(destino,busqueda=""){
 }
 async function pintarInvitacionesSupabase(destino){
   const [invitaciones,alumnos]=await Promise.all([
-    clienteClub.from("invitaciones_club").select("id,correo,nombre,rol,estado,creada,vence_en").order("creada",{ascending:false}).then(resultadoClub),
-    clienteClub.from("alumnos_club").select("id,usuario,nombre,apellidos").order("apellidos").then(resultadoClub)
+    bloquesClub(()=>clienteClub.from("invitaciones_club").select("id,correo,nombre,rol,estado,creada,vence_en",{count:"exact"}).order("creada",{ascending:false}),"id").then(resultadoClub),
+    bloquesClub(()=>clienteClub.from("alumnos_club").select("id,usuario,nombre,apellidos",{count:"exact"}).order("apellidos"),"id").then(resultadoClub)
   ]);
   const estados={enviando:"Enviando",enviada:"Pendiente de aceptación",fallida:"Envío fallido",aceptada:"Aceptada",cancelada:"Cancelada",caducada:"Caducada"};
   destino.innerHTML=`<section class="catalog-card"><h2>Invitaciones</h2>
@@ -788,27 +792,38 @@ const nombresAreasHistorial={
   solicitudes_alumno:"Solicitud de registro",invitaciones_club:"Invitación"
 };
 async function pintarHistorialSupabase(destino){
-  const [filas,cuentas]=await Promise.all([
-    clienteClub.from("historial_club").select("id,fecha,autor,area,operacion,antes,despues").order("id",{ascending:false}).limit(150).then(resultadoClub),
-    clienteClub.from("cuentas_club").select("usuario,nombre").then(resultadoClub)
-  ]);
+  const cuentas=resultadoClub(await bloquesClub(()=>clienteClub.from("cuentas_club").select("usuario,nombre",{count:"exact"}).order("nombre"),"usuario"));
   const autores=new Map(cuentas.map(c=>[c.usuario,c.nombre]));
   destino.innerHTML=`<section class="catalog-card"><h2>Historial de cambios</h2>
-    <p>Últimos 150 cambios registrados desde la activación del historial.</p>
-    <label>Filtrar por área<select class="catalog-input" data-filtrar-historial><option value="">Todas</option>
+    <form class="club-form" data-filtro-historial>
+    <label>Área<select name="seccion"><option value="">Todas</option>
       ${Object.entries(nombresAreasHistorial).map(([id,titulo])=>`<option value="${id}">${titulo}</option>`).join("")}
-    </select></label><div data-listado-historial></div></section>`;
-  const filtro=destino.querySelector("[data-filtrar-historial]");
+    </select></label><label>Responsable<select name="responsable"><option value="">Todas las cuentas</option>
+    ${cuentas.map(c=>`<option value="${escapeHTML(c.usuario)}">${escapeHTML(c.nombre)}</option>`).join("")}</select></label>
+    <div class="par31"><label>Desde<input name="desde" type="date"></label><label>Hasta<input name="hasta" type="date"></label></div>
+    <small>Ambas fechas incluidas · hora peninsular española</small>
+    <div><button class="button button-dark">Consultar</button><button type="reset" class="text-button">Limpiar</button></div></form>
+    <div data-paginas></div><div data-listado-historial></div></section>`;
+  const f=destino.querySelector("form"),lista=destino.querySelector("[data-listado-historial]"),nav=destino.querySelector("[data-paginas]");
   const filtroAnexos={INSERT:"Alta",UPDATE:"Modificación",DELETE:"Baja"};
-  const pintar=()=>{
-    const filtradas=filas.filter(f=>!filtro.value||f.area===filtro.value);
-    destino.querySelector("[data-listado-historial]").innerHTML=filtradas.length?`<ol class="perfil-historial">
+  let turno=0;
+  async function pintar(pagina=0){
+    const n=++turno,params=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v||null]));
+    nav.replaceChildren();lista.textContent="Consultando…";
+    try{
+    const {filas:filtradas,mas}=resultadoClub(await clienteClub.rpc("mi_judo_historial_pagina",{...params,pagina}));
+    if(n!==turno)return;
+    paginasClub(nav,0,pagina,25,pintar,mas);
+    lista.innerHTML=filtradas.length?`<ol class="perfil-historial">
       ${filtradas.map(f=>`<li><strong>${escapeHTML(nombresAreasHistorial[f.area]||f.area)}</strong>
-        <span>${escapeHTML(filtroAnexos[f.operacion]||f.operacion)} · ${escapeHTML(f.autor?autores.get(f.autor)||"Cuenta del club":"Sistema")} · ${escapeHTML(new Date(f.fecha).toLocaleString("es-ES"))}</span>
+        <span>${escapeHTML(filtroAnexos[f.operacion]||f.operacion)} · ${escapeHTML(f.autor?autores.get(f.autor)||"Cuenta del club":"Sistema")} · ${escapeHTML(new Date(f.fecha).toLocaleString("es-ES",{timeZone:"Europe/Madrid"}))}</span>
         <details><summary>Ver qué cambió</summary><dl><dt>Antes</dt><dd>${escapeHTML(f.antes===null?"—":JSON.stringify(f.antes,null,2))}</dd>
         <dt>Después</dt><dd>${escapeHTML(f.despues===null?"—":JSON.stringify(f.despues,null,2))}</dd></dl></details></li>`).join("")}
-    </ol>`:"<p>No hay cambios registrados en esta área.</p>";
-  };
-  filtro.addEventListener("change",pintar);
-  pintar();
+    </ol>`:"<p>Sin cambios para estos filtros.</p>";
+    }catch(error){if(n===turno)lista.textContent=mensajeClub(error);}
+  }
+  f.onsubmit=e=>{e.preventDefault();pintar();};
+  f.onreset=()=>setTimeout(()=>pintar(),0);
+  f.oninput=()=>{turno++;nav.replaceChildren();lista.textContent="Pulsa Consultar para aplicar los filtros.";};
+  await pintar();
 }

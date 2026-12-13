@@ -822,3 +822,18 @@ body:has(.menu31[open]){overflow:hidden}
 .gestion-layout .perfil-historial [data-editar-rol]:empty{display:none}
 .gestion-layout [data-detalle-solicitud] button.text-button{width:auto}
 .gestion-layout .nota31{padding:12px;border-left:4px solid #bd790b;background:#fff3d4;color:#62430a;border-radius:8px}
+.gestion-layout .sum30{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.pag312,.fila312,.marca312{display:flex;align-items:center;gap:8px}
+.pag312{justify-content:space-between;font-size:14px}
+.pag312 button:disabled{opacity:.42}
+.pag312 button,.marca312,[data-operaciones] button{min-height:44px}
+.fila312>input,.marca312 input{width:22px;height:22px;accent-color:#126455;flex:none}
+[data-operaciones] select{min-height:42px;max-width:100%;border:1px solid #c6d6df;background:white;border-radius:8px;padding:6px}
+[data-grupo] select,[data-salida] select{display:block;width:100%;margin-bottom:10px}
+[data-operaciones] fieldset{margin:12px 0;border-radius:12px;border:1px solid #c6d6df}
+.rev312{width:min(94vw,480px);max-height:86dvh;border:0;border-radius:16px;padding:20px;color:#142c3e}
+.rev312 ol{overflow:auto;max-height:42vh}
+.rev312::backdrop{background:#10202cb0}
+.rev312 form{display:flex;flex-wrap:wrap;gap:10px}
+[data-filtro-historial] .par31{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+[data-unico]{width:100%;min-width:0}

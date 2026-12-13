@@ -1,3 +1,11 @@
+# Mi Judo 2.31.2 · Mejoras de administración
+
+- Imputación exclusiva de cobros desde expediente, actividades y cobros.
+- Avisos de cambios pendientes, paginación y búsqueda de historial por área, fechas y responsable.
+- Asignación por lotes de profesor o programa con control de concurrencia y revisión de fichas.
+- Indicadores económicos del periodo y listados configurables para Excel.
+- Nueva migración 20261212001700_administracion.sql. Validación local con PGlite y Chromium, sin despliegue en producción.
+
 # Mi Judo 2.31.1 · Revisión de administración
 
 - Menú móvil, lateral de escritorio, búsqueda de secciones y atajos de cobros y agenda.
