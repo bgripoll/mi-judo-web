@@ -1,3 +1,9 @@
+# Mi Judo 2.31.7 · Renovaciones de club y licencias
+
+- Lotes completos o parciales para la temporada vigente con revisión, comprobación de elegibilidad y gestión individual.
+- Número permanente, foto privada, saldo acumulado e historial del socio.
+- Comprobación de posibles duplicados y control de DNI repetido.
+
 # Mi Judo 2.31.6 · Gestión de socios
 
 - Alta en la temporada vigente desde la ficha manual o con invitación.

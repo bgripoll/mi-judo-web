@@ -861,3 +861,18 @@ body:has(.menu31[open]){overflow:hidden}
 [data-mas316] summary{font-size:14px;color:#075e48;padding:9px 0;cursor:pointer}
 [data-lista-alumnos] form.sc-box{padding:10px;margin-bottom:0}
 [data-operaciones] p:empty{display:none}
+
+.ren317 select,.ren317 input[type=search]{margin:5px 0}
+.fila317{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #dae4e8}
+.fila317 input{width:21px;height:21px;accent-color:#096755;flex:none}
+.barra317{position:sticky;top:0;z-index:2;background:white;padding:8px 0;font-size:14px}
+.cab317{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cab317 h2{margin:4px 0}
+[data-foto317]{display:grid;justify-items:center;max-width:100px}
+[data-foto317] img{border-radius:50%}
+[data-foto317] button{font-size:13px;padding:3px}
+.saldo317{background:#eef4f7;padding:9px;border-radius:10px;font-weight:600}
+.saldo317 small{font-weight:400}
+[data-socio]{position:relative}
+[data-socio] strong{padding-right:60px}
+.numero317{position:absolute;right:12px;top:16px}

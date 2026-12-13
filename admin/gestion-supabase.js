@@ -484,6 +484,7 @@ function formularioFichaSupabase(ficha,profesores,curso){
     <label>Nombre<input class="catalog-input" name="nombres" required value="${escapeHTML(ficha?.nombre??"")}"></label>
     <label>Apellidos<input class="catalog-input" name="apellidos_alumno" required value="${escapeHTML(ficha?.apellidos??"")}"></label>
     <label>Fecha de nacimiento<input class="catalog-input" name="fecha_nacimiento" type="date" required value="${escapeHTML(ficha?.nacimiento??"")}"></label>
+    ${curso?'<label>DNI opcional<input class="catalog-input" name="dni" placeholder="8 cifras y letra" maxlength="9" pattern="[0-9]{8}[a-zA-Z]"></label>':""}
     <label>Profesor<select name="profesor_asignado"><option value="">Sin asignar</option>${profesores.map(p=>
       `<option value="${escapeHTML(p.usuario)}" ${ficha?.profesor===p.usuario?"selected":""}>${escapeHTML(p.cuentas_club.nombre)}</option>`).join("")}</select></label>
     <label>Programa<select name="programa">${Object.entries(alcancesEstudio).map(([id,titulo])=>
