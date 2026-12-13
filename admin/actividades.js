@@ -36,15 +36,25 @@ async function actividadesClub(panel,estado,navegar){
  }
  function palmares(){
   const logros=listado().filter(x=>x.estado==="Celebrada").flatMap(x=>x.lista.filter(i=>(!persona||i.alumno===persona)&&(i.medalla||i.logro||i.puesto)).map(i=>({x,i}))).reverse();
-  return selector()+`<label>Palmarés<select data-f="persona">${opt([["","Todo el club"],...datos.socios.map(s=>[s.id,s.nombre])],persona)}</select></label>
+  return selector()+`<button type="button" class="button button-dark" data-act="logro">+ Registrar logro</button><label>Palmarés<select data-f="persona">${opt([["","Todo el club"],...datos.socios.map(s=>[s.id,s.nombre])],persona)}</select></label>
   <div class="podio31">${medallas.map(m=>`<div>${m}<strong>${logros.filter(r=>r.i.medalla===m).length}</strong></div>`).join("")}</div>
   <h3>${logros.length} resultados</h3>`+logros.map(({x,i})=>`<button class="fila31" data-act="abrir" data-val="${x.id}"><span>${fecha(x.inicio)} · ${esc(x.nombre)}</span>
   <strong>${esc(socio(i.alumno))}</strong>${esc([i.categoria,i.puesto&&i.puesto+".º",i.medalla,i.logro].filter(Boolean).join(" · "))}</button>`).join("");
  }
+ function registrarLogro(){
+  const celebradas=listado().filter(x=>x.estado==="Celebrada"&&x.lista.length);
+  const candidatas=listado().filter(x=>x.estado!=="Cancelada"&&x.inicio<=hoy);
+  return `<h3>Registrar logro</h3>${celebradas.length?`<label>Actividad celebrada<select data-evento-logro>${opt([["","Elige la actividad"],...celebradas.map(x=>[x.id,fecha(x.inicio)+" · "+x.nombre])],"")}</select></label>
+  <div data-atleta></div><div data-resultado></div>`:""}
+  <details ${celebradas.length?"":"open"}><summary>¿Falta la actividad o el alumno?</summary>
+  <p>La actividad debe estar marcada como celebrada y el alumno debe estar inscrito. Abre la ficha para editar el estado o inscribir al socio.</p>
+  ${candidatas.map(x=>btn("abrir",x.nombre+" · "+fecha(x.inicio),x.id)).join("")}
+  ${btn("nueva","+ Crear actividad")}</details>`;
+ }
  function editar(e){
   const c=periodo(),dia=hoy>=c.inicio&&hoy<=c.fin?hoy:c.inicio;
   return `<h3>${e.id?"Editar actividad":"Nueva actividad"}</h3><p>${rango(c)}</p><form data-form="${e.id?"editar":"crear"}">
-  <label>Nombre<input name="nombre" required minlength="2" maxlength="100" value="${esc(e.nombre)}"></label>
+  <label>Nombre de la actividad<input placeholder="Ej. Copa de Andalucía" name="nombre" required minlength="2" maxlength="100" value="${esc(e.nombre)}"></label>
   <label>Tipo<select name="tipo">${opt(tipos,e.tipo)}</select></label>
   <label>El club<select name="papel">${opt(["Organiza","Participa","Organiza y participa"],e.papel)}</select></label>
   <label>Lugar<input name="lugar" required maxlength="120" value="${esc(e.lugar)}"></label>
@@ -81,8 +91,8 @@ async function actividadesClub(panel,estado,navegar){
  function pintar(aviso=""){
   const e=evento();
   panel.innerHTML=`<section class="eco bf cq cb tes act31"><h2>Actividades</h2>
-  ${vista==="agenda"||vista==="palmares"?`<nav class="sc-tabs"><button data-act="agenda" aria-pressed="${vista==="agenda"}">Agenda</button><button data-act="palmares" aria-pressed="${vista==="palmares"}">Palmarés</button><button data-act="nueva">+ Nueva</button></nav>`:btn("volver","← Volver")}
-  <p role="status">${esc(aviso)}</p>${vista==="agenda"?agenda():vista==="palmares"?palmares():vista==="ficha"?ficha(e):editar(e||{})}</section>`;
+  ${vista==="agenda"||vista==="palmares"?`<nav class="sc-tabs"><button data-act="agenda" aria-pressed="${vista==="agenda"}">Agenda</button><button data-act="palmares" aria-pressed="${vista==="palmares"}">Palmarés</button><button data-act="nueva">+ Crear actividad</button></nav>`:btn("volver","← Volver")}
+  <p role="status">${esc(aviso)}</p>${vista==="agenda"?agenda():vista==="palmares"?palmares():vista==="logro"?registrarLogro():vista==="ficha"?ficha(e):editar(e||{})}</section>`;
  }
  let anterior="agenda",previo=curso;
  if(estado.abrirEvento){
@@ -95,6 +105,21 @@ async function actividadesClub(panel,estado,navegar){
    const fin=x.form.elements.fin;
    if(fin.value===x.defaultValue||fin.value<x.value)fin.value=x.value;
    fin.min=x.value;
+  }
+  if(x.matches("[data-evento-logro]")){
+   id=x.value||null;
+   panel.querySelector("[data-resultado]").replaceChildren();
+   panel.querySelector("[data-atleta]").innerHTML=id?`<label>Alumno inscrito<select data-elegir-logro>${opt([["","Elige al alumno"],...evento().lista.map(i=>[i.alumno,socio(i.alumno)+(i.logro||i.puesto||i.medalla?" · Editar resultado":"")])],"")}</select></label>`:"";
+   return;
+  }
+  if(x.matches("[data-elegir-logro]")){
+   const zona=panel.querySelector("[data-resultado]");zona.replaceChildren();
+   if(x.value){
+    const t=document.createElement("template");
+    t.innerHTML=participante(evento().lista.find(i=>i.alumno===x.value),evento());
+    zona.append(t.content.querySelector("form"));
+   }
+   return;
   }
   if(!x.dataset.f)return;
   if(x.dataset.f==="curso"){curso=+x.value;if(curso)estado.curso=String(curso);mes="";}
@@ -112,8 +137,9 @@ async function actividadesClub(panel,estado,navegar){
   zona.inert=true;
   try{
    if(k==="agenda"||k==="palmares"){vista=k;id=null;}
+   else if(k==="logro"){anterior="palmares";previo=curso;id=null;vista="logro";}
    else if(k==="abrir"||k==="nueva"){
-    anterior=vista;previo=curso;id=v||null;curso=evento()?.temporada||curso||cursos[0].temporada;vista=id?"ficha":"editar";
+    anterior=vista==="logro"?"palmares":vista;previo=curso;id=v||null;curso=evento()?.temporada||curso||cursos.find(t=>t.inicio<=hoy&&t.fin>=hoy)?.temporada||cursos[0].temporada;vista=id?"ficha":"editar";
    }else if(k==="volver"){
     if(vista==="editar"&&id)vista="ficha";
     else{vista=anterior;curso=previo;id=null;}
@@ -124,6 +150,11 @@ async function actividadesClub(panel,estado,navegar){
     return documentosTes.bajar(Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0)),r.tipo,"ACT-"+e.numero+"-"+v+"."+ext);
    }else{
     let d=f?Object.fromEntries(new FormData(f)):{};
+    if(k==="resultado"&&!d.puesto&&!d.medalla&&!d.logro.trim()){
+     const antes=e.lista.find(i=>i.alumno===d.alumno);
+     if(antes.medalla||antes.puesto||antes.logro){if(!confirm("¿Retirar este resultado del palmarés?"))return;}
+     else if(vista==="logro")throw Error("Indica el puesto, una medalla o un reconocimiento.");
+    }
     if(k==="adjuntar")d={nombre:d.archivo.name,...await documentosTes.archivo(d.archivo)};
     if(k==="baja"||k==="retirar"){
      if(!confirm(k==="baja"?"¿Retirar la inscripción de "+socio(v)+"?":"¿Eliminar este archivo definitivamente?"))return;
@@ -136,6 +167,7 @@ async function actividadesClub(panel,estado,navegar){
     }
     const guardado=await llamar(k,{...d,temporada:curso});
     try{datos=await rpc("mi_judo_actividades");}catch{throw Error("Cambio guardado. Vuelve a abrir Actividades para actualizar.");}
+    if(k==="resultado"&&vista==="logro"){persona=d.alumno;vista="palmares";id=null;pintar("Palmarés actualizado.");window.scrollTo(0,0);return;}
     id=guardado;vista="ficha";pintar(k==="emitir"?"Cargo emitido. Disponible en Cobros y recibos.":"Cambios guardados.");window.scrollTo(0,0);return;
    }
    pintar();window.scrollTo(0,0);

@@ -41,7 +41,7 @@ function protegerClub(destino){
  document.addEventListener("click",e=>{
   if(!destino.isConnected)return;
   const b=e.target.closest("button,a");
-  if(!b||!marcas().length||b.matches("[data-mas-club],[data-cerrar-menu],[data-auto],[data-agregar],[data-confirmar-cargos],[data-reintentar]"))return;
+  if(!b||!marcas().length||b.matches("[data-ver],[data-mas-club],[data-cerrar-menu],[data-auto],[data-agregar],[data-confirmar-cargos],[data-reintentar]"))return;
   if(b.matches("[data-salir-club],[data-cambiar-rol],a[href]")){
    if(permiso(e))marcas().forEach(x=>{delete x.dataset.editando;delete x.dataset.borradorTarifas;});
    return;
@@ -51,13 +51,13 @@ function protegerClub(destino){
    return;
   }
   if(b.matches("[data-gestion-real],[data-directo],[data-mi-perfil],[data-retorno] button,[data-tab-socio],[data-salir-edicion],[data-seccion],a[href]")||
-     destino.contains(b)&&(!b.form||b.matches("[data-cancelar-cita],[data-restaurar-texto]")||/cancelar|volver/i.test(b.textContent)))permiso(e);
+     destino.contains(b)&&(!b.form||b.matches("[data-nuevo-cargo],[data-cancelar-cita],[data-restaurar-texto]")||/cancelar|volver/i.test(b.textContent)))permiso(e);
  },op);
  const recordar=e=>{if(e.target instanceof HTMLSelectElement)e.target.dataset.anterior=e.target.value;};
  for(const evento of ["focusin","pointerdown"])destino.addEventListener(evento,recordar,op);
  destino.addEventListener("change",e=>{
   const x=e.target;
-  if(!(x instanceof HTMLSelectElement)||!x.matches("[data-periodo],[data-curso-cb],[data-elegir-curso],[data-socio-cuota],[data-inf],#form-contenido-club [name=entrada],.tes [data-tes-body]>label select"))return;
+  if(!(x instanceof HTMLSelectElement)||!x.matches("[data-periodo],[data-curso-cb],[data-elegir-curso],[data-evento-logro],[data-elegir-logro],[data-socio-cuota],[data-inf],#form-contenido-club [name=entrada],.tes [data-tes-body]>label select"))return;
   if(marcas().length&&!permiso(e))x.value=x.dataset.anterior??[...x.options].find(o=>o.defaultSelected)?.value??x.options[0]?.value;
   if(!e.defaultPrevented&&x.matches("#form-contenido-club [name=entrada]"))delete x.form.dataset.editando;
   x.dataset.anterior=x.value;

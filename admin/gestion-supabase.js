@@ -115,7 +115,7 @@ function panelGestionSupabase(){
   if(!admin)return '<div id="gestion-real-contenido" class="gestion-contenido panel-docente"></div>';
   const grupos=[
     ["Club",[["inicio","Inicio"],["alumnos","Socios","alumnos licencias alta renovación"],["actividades","Actividades y palmarés","competiciones campeonatos medallas"],["profesores","Profesores y asignaciones"],["avisos","Avisos del club","comunicación"]]],
-    ["Economía",[["cobros","Cobros y recibos","pagos saldo"],["cuotas","Clases y cuotas","cargos mensualidades expediente"],["tesoreria","Tesorería y cuentas","gastos ingresos banco caja federación"],["informes","Informes y cierre","balance pendientes asamblea"],["economia","Tarifas y calendario","precios"],["beneficios","Bonificaciones familiares e individuales","descuentos ayudas"]]],
+    ["Economía",[["cobros","Cobros y recibos","pagos saldo"],["cuotas","Clases y cargos","cargos mensualidades expediente"],["tesoreria","Tesorería y cuentas","gastos ingresos banco caja federación"],["informes","Informes y cierre","balance pendientes asamblea"],["economia","Tarifas y calendario","precios"],["beneficios","Bonificaciones familiares e individuales","descuentos ayudas"]]],
     ["Accesos",[["cuentas","Usuarios y roles","permisos"],["invitaciones","Invitaciones"],["solicitudes","Solicitudes de registro"],["familias","Vínculos familiares","acceso tutores"]]],
     ["Administración",[["contenidos","Contenidos","técnicas kihon filosofía citas"],["historial","Historial de cambios"]]]
   ];
@@ -165,7 +165,7 @@ async function iniciarGestionSupabase(){
   mas.onclick=()=>{buscar.value="";filtrar();dialogo.showModal();dialogo.scrollTop=0;};
   menu.querySelector("[data-cerrar-menu]").onclick=()=>dialogo.close();
   dialogo.onclick=e=>{if(e.target===dialogo)dialogo.close();};
-  let actual="";
+  let actual="",preparacion;
   const cargar=async apartado=>{
     if(!destino.isConnected)return;
     if(dialogo.open)dialogo.close();
@@ -191,6 +191,10 @@ async function iniciarGestionSupabase(){
     panel.textContent="Cargando…";
     destino.replaceChildren(panel);
     try {
+      preparacion??=clienteClub.rpc("mi_judo_calendario_auto").then(resultadoClub).catch(e=>{preparacion=null;throw e;});
+      const vigente=await preparacion;
+      if(!panel.isConnected)return;
+      if(Number.isInteger(vigente)&&!estado.curso)estado.curso=String(vigente);
       if(apartado==="invitaciones"&&admin)await pintarInvitacionesSupabase(panel);
       else if(apartado==="economia"&&admin)await economiaClub(panel,estado);
       else if(apartado==="beneficios"&&admin)await beneficiosClub(panel,estado);
@@ -220,7 +224,7 @@ async function iniciarGestionSupabase(){
       window.scrollTo(0,0);return;
     }
 
-    delete estado.origen;cargar(ruta);
+    delete estado.origen;delete estado.revisionLic;cargar(ruta);
   });
   mostrarAvisoPendientesClub();
   actualizarPendientesClub();
@@ -698,43 +702,66 @@ async function listarProfesoresSupabase(){
   return resultadoClub(await clienteClub.from("roles_club")
     .select("usuario,cuentas_club!inner(nombre,autorizada)").eq("rol","profesor").eq("cuentas_club.autorizada",true));
 }
-async function pintarProfesoresSupabase(destino,busqueda=""){
-  const [profesores,alumnos]=await Promise.all([
-    listarProfesoresSupabase(),
-    bloquesClub(()=>clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor",{count:"exact"}).order("apellidos"),"id").then(resultadoClub)
-  ]);
-  const grupos=[...profesores.map(p=>[p.usuario,p.cuentas_club.nombre]),["","Sin profesor activo"]];
-  destino.innerHTML=`<section class="catalog-card"><h2>Profesores y asignaciones</h2>
-    <input class="catalog-input" type="search" data-buscar-asignacion aria-label="Buscar alumno o profesor" placeholder="Buscar alumno o profesor">
-    ${grupos.map(([id,nombre])=>{
-      const fichas=id?alumnos.filter(a=>a.profesor===id):alumnos.filter(a=>!profesores.some(p=>p.usuario===a.profesor));
-      return `<details ${id?"":"open"}><summary>${escapeHTML(nombre)} · ${fichas.length} alumnos</summary>
-        ${fichas.map(a=>`<form class="club-form" data-asignar="${escapeHTML(a.id)}">
-          <label>${escapeHTML(a.nombre+" "+a.apellidos)}<select name="profesor">
-            <option value="">Sin asignar</option>
-            ${profesores.map(p=>`<option value="${escapeHTML(p.usuario)}" ${p.usuario===a.profesor?"selected":""}>${escapeHTML(p.cuentas_club.nombre)}</option>`).join("")}
-          </select></label><button class="button button-outline">Guardar asignación</button></form>`).join("")}
-      </details>`;
-    }).join("")}
-    <p role="status"></p></section>`;
-  const aviso=destino.querySelector("[role=status]");
-  const buscador=destino.querySelector("[data-buscar-asignacion]");
-  buscador.value=busqueda;
-  buscador.oninput=()=>{
-    const q=normalizar(buscador.value);
-    for(const grupo of destino.querySelectorAll("details")){
-      const coincide=normalizar(grupo.querySelector("summary").textContent).includes(q);
-      for(const form of grupo.querySelectorAll("form"))form.hidden=!coincide&&!normalizar(form.querySelector("label").firstChild.textContent).includes(q);
-      grupo.hidden=!coincide&&!grupo.querySelector("form:not([hidden])");
-      grupo.open=q?!grupo.hidden:grupo.hasAttribute("data-inicial");
-    }
+async function pintarProfesoresSupabase(destino,actual="",mensaje=""){
+ const [profesores,alumnos]=await Promise.all([
+  listarProfesoresSupabase(),
+  bloquesClub(()=>clienteClub.from("alumnos_club").select("id,nombre,apellidos,profesor",{count:"exact"}).order("apellidos"),"id").then(resultadoClub)
+ ]);
+ const esc=escapeHTML, nombre=a=>a.nombre+" "+a.apellidos;
+ const disponibles=alumnos.filter(a=>!a.profesor);
+ const $=q=>destino.querySelector(q);
+ function directorio(){
+  destino.innerHTML=`<section class="catalog-card"><h2>Profesores</h2>
+  <p>${disponibles.length} sin profesor. Abre una ficha para asignar o retirar alumnos.</p>
+  <input class="catalog-input" type="search" data-directorio aria-label="Buscar profesor" placeholder="Buscar profesor">
+  ${profesores.map((p,i)=>`<button class="fila31" data-prof="${i}"><strong>${esc(p.cuentas_club.nombre)}</strong>${alumnos.filter(a=>a.profesor===p.usuario).length} alumnos · Gestionar →</button>`).join("")||"<p>Autoriza primero un profesor en Usuarios y roles.</p>"}
+  <details><summary>Ver alumnos sin profesor</summary>${disponibles.map(a=>`<p>${esc(nombre(a))}</p>`).join("")||"Ninguno"}</details></section>`;
+  destino.querySelectorAll("[data-prof]").forEach(b=>b.onclick=()=>ficha(profesores[b.dataset.prof]));
+  $("[data-directorio]").oninput=e=>destino.querySelectorAll("[data-prof]").forEach(b=>b.hidden=!normalizar(b.textContent).includes(normalizar(e.target.value)));
+ }
+ function ficha(p){
+  const candidatos=alumnos.filter(a=>!a.profesor||a.profesor===p.usuario);
+  destino.innerHTML=`<section class="catalog-card"><button class="text-button" data-dir>← Profesores</button>
+   <h2>${esc(p.cuentas_club.nombre)}</h2>
+   <p>Marca para asignar y desmarca para retirar. Los alumnos de otros profesores se cambian desde Socios.</p>
+   <input type="search" class="catalog-input" data-buscar-asignacion aria-label="Buscar alumno" placeholder="Buscar por nombre o apellidos">
+   <nav class="sc-tabs"><button data-ver="todos">Todos</button><button data-ver="mios">Asignados</button><button data-ver="libres">Sin profesor</button></nav>
+   <form><div class="acciones314"><span data-total></span><button class="button button-dark" disabled>Guardar cambios</button></div>
+   <p role="status">${esc(mensaje)}</p>
+   ${candidatos.map((a,i)=>`<label class="marca312" data-asignar="${i}"><input type="checkbox" ${a.profesor?"checked":""}>${esc(nombre(a))}</label>`).join("")}<p data-vacio hidden>Sin coincidencias.</p></form></section>`;
+  mensaje="";
+  $("[data-dir]").onclick=directorio;
+  let filtro="todos";
+  const filas=[...destino.querySelectorAll("[data-asignar]")],form=$("form");
+  const elegida=i=>filas[i].firstChild.checked;
+  const cambios=()=>candidatos.filter((a,i)=>!!a.profesor!==elegida(i));
+  function actualizar(){
+   const q=normalizar($("[data-buscar-asignacion]").value);
+   filas.forEach((f,i)=>f.hidden=!normalizar(f.textContent).includes(q)||(filtro==="mios"&&!candidatos[i].profesor)||(filtro==="libres"&&!!candidatos[i].profesor));
+   $("[data-vacio]").hidden=filas.some(f=>!f.hidden);
+   const n=cambios().length;
+   $("[data-total]").textContent=filas.filter((_,i)=>elegida(i)).length+" asignados · "+n+" cambios";
+   $("form button").disabled=!n;
+   if(!n)delete form.dataset.editando;
+   destino.querySelectorAll("[data-ver]").forEach(b=>b.setAttribute("aria-pressed",String(filtro===b.dataset.ver)));
+  }
+  destino.querySelectorAll("[data-ver]").forEach(b=>b.onclick=()=>{filtro=b.dataset.ver;actualizar();});
+  form.onchange=actualizar;$("[data-buscar-asignacion]").oninput=actualizar;actualizar();
+  form.onsubmit=async ev=>{
+   ev.preventDefault();const seleccion=cambios();
+   if(!seleccion.length||!confirm(p.cuentas_club.nombre+"\n"+seleccion.map(a=>(a.profesor?"Retirar · ":"Asignar · ")+nombre(a)).join("\n")+"\n¿Guardar cambios?"))return;
+   destino.inert=true;
+   try{
+    const n=resultadoClub(await clienteClub.rpc("mi_judo_equipo",{docente:p.usuario,altas:seleccion.filter(a=>!a.profesor).map(a=>a.id),bajas:seleccion.filter(a=>a.profesor).map(a=>a.id)}));
+    delete form.dataset.editando;
+    await pintarProfesoresSupabase(destino,p.usuario,n+" cambios guardados.");
+   }catch(error){$("[role=status]").textContent=mensajeClub(error);}finally{destino.inert=false;}
   };
-  destino.querySelectorAll("details[open]").forEach(g=>g.dataset.inicial="");
-  buscador.oninput();
-  destino.querySelectorAll("[data-asignar]").forEach(form=>conectarEnvioClub(form,aviso,async datos=>{
-    resultadoClub(await clienteClub.rpc("mi_judo_asignar_profesor",{ficha:form.dataset.asignar,profesor_asignado:datos.profesor||null}));
-  },()=>pintarProfesoresSupabase(destino,buscador.value)));
+ }
+ const elegido=profesores.find(p=>p.usuario===actual);
+ if(elegido)ficha(elegido);else directorio();
 }
+
 async function pintarInvitacionesSupabase(destino){
   const [invitaciones,alumnos]=await Promise.all([
     bloquesClub(()=>clienteClub.from("invitaciones_club").select("id,correo,nombre,rol,estado,creada,vence_en",{count:"exact"}).order("creada",{ascending:false}),"id").then(resultadoClub),

@@ -12,6 +12,7 @@ async function cuotasClub(panel,estado,navegar){
  let curso=tarifas.find(t=>t.temporada===+estado.curso)||tarifas.find(t=>t.inicio<=cal.hoy&&t.fin>=cal.hoy)||tarifas[0];
  let ficha=estado.economico||"",vista=ficha?"expediente":"generar",dia,datos,peticion=0,concepto="club";
  delete estado.economico;
+ if(estado.generarPara){ficha=estado.generarPara;delete estado.generarPara;vista="generar";}
  function fechaInicial(){dia=cal.hoy<curso.inicio?curso.inicio:cal.hoy>curso.fin?curso.fin:cal.hoy;}
  fechaInicial();
  async function cargar(aviso=""){
@@ -36,11 +37,11 @@ async function cuotasClub(panel,estado,navegar){
   const grupos=[["club","Cuota del club"],["clases","Mensualidad de clases"],...Object.entries(licenciasClub.tipos).map(([k,v])=>[k,"Licencia · "+v]),...extras.map(x=>[x.id,x.nombre])];
   if(!grupos.some(([k])=>k===concepto))concepto="club";
   const cursoId=curso.temporada;
-  panel.innerHTML=`<section class="eco bf cq"><h2>Clases y cuotas</h2>
+  panel.innerHTML=`<section class="eco bf cq"><h2>Clases y cargos</h2>
    <div class="bf-fechas"><label>Temporada<select data-periodo>${opciones(tarifas.map(t=>[t.temporada,t.inicio.slice(0,4)===t.fin.slice(0,4)?t.temporada:t.temporada+"/"+t.fin.slice(2,4)]),cursoId)}</select></label>
    <label>Fecha de referencia<input data-dia type="date" required min="${curso.inicio}" max="${curso.fin}" value="${dia}"></label></div>
    <label>Socio<select data-socio-cuota><option value="">Todos los socios</option>${opciones(socios.map(s=>[s.id,s.nombre]),ficha)}</select></label>
-   <div class="sc-tabs">${[["generar","Generar cuotas"],["clases","Clases"],["expediente","Expediente"]].map(([k,t])=>`<button data-cq="${k}" aria-pressed="${vista===k}">${t}</button>`).join("")}</div>
+   <div class="sc-tabs">${[["generar","Crear cargo"],["clases","Clases"],["expediente","Deudas y pagos"]].map(([k,t])=>`<button data-cq="${k}" aria-pressed="${vista===k}">${t}</button>`).join("")}</div>
    <p role="status">${esc(aviso)}</p><div data-cq-body></div></section>`;
   const zona=panel.querySelector("[data-cq-body]"),inputFecha=panel.querySelector("[data-dia]");
   panel.querySelector("[data-periodo]").onchange=e=>{estado.curso=e.target.value;curso=tarifas.find(t=>t.temporada===+e.target.value);fechaInicial();cargar();};
@@ -50,7 +51,7 @@ async function cuotasClub(panel,estado,navegar){
   panel.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{vista=b.dataset.cq;pintar();});
   async function guardar(n,p,texto){
    const el=panel.firstElementChild;el.inert=true;
-   try{resultadoClub(await clienteClub.rpc(n,p));await cargar(texto);}
+   try{resultadoClub(await clienteClub.rpc(n,p));if(n==="mi_judo_generar_cuotas")vista="expediente";await cargar(texto);}
    catch(e){alert(mensajeClub(e));}
    finally{el.inert=false;}
   }
@@ -94,7 +95,7 @@ async function cuotasClub(panel,estado,navegar){
   }
   if(vista==="expediente"){
    zona.innerHTML=`<section class="sc-box"><h3>Pendiente registrado · ${eur(suma(activos)-activos.reduce((n,x)=>n+(x.pagado||0),0))}</h3>
-   <small>Toda la temporada · Solo cargos y pagos registrados en la aplicación.</small><br><button data-ir-cobro class="text-button">Registrar cobro →</button><small></small></section>
+   <small>Toda la temporada · Solo cargos y pagos registrados en la aplicación.</small><br><button data-ir-cobro class="text-button">Cobrar varios cargos →</button><small></small></section>
    <input type="search" placeholder="Buscar socio o concepto" aria-label="Buscar cargo">
    ${lista.map((t,i)=>`<article class="sc-box"><small>${fecha(t.dia)} · ${t.anulado?"Anulado":!t.importe?"Sin importe":t.pagado===t.importe?"Pagado":t.pagado?"Parcial":"Pendiente"}</small>
    <h3>${esc(nombre.get(t.alumno))}</h3>${esc(t.detalle.titulo)} · <b>${eur(t.importe)}</b>
@@ -112,10 +113,10 @@ async function cuotasClub(panel,estado,navegar){
     if(razon)guardar("mi_judo_anular_cargo",{cargo:t.id,razon},"Cargo anulado. Se conserva en el historial.");
    });return;
   }
-  if(!conceptos.length){zona.textContent="Guarda antes las tarifas de esta temporada en Economía.";return;}
-  zona.innerHTML=`<form class="sc-box"><label>Concepto<select name="concepto">${opciones(grupos,concepto)}</select></label>
+  if(!conceptos.length){zona.innerHTML='<p>Faltan las tarifas de la temporada.</p><button class="button button-dark" data-tarifas>Configurar tarifas</button>';zona.querySelector("button").onclick=()=>navegar("economia");return;}
+  zona.innerHTML=`<p>1. Crea la deuda · 2. Registra el cobro · 3. Descarga el recibo</p><form class="sc-box"><label>Concepto<select name="concepto">${opciones(grupos,concepto)}</select></label>
    <label>Referencia de la actividad o entrega<input name="referencia" maxlength="90" placeholder="Ej. Torneo local · noviembre"></label>
-   <p data-ayuda></p><button class="button button-dark">Simular cuotas</button></form><div data-plan></div>`;
+   <p data-ayuda></p><button class="button button-dark">Calcular importe</button></form><div data-plan></div>`;
   const form=zona.querySelector("form"),c=form.elements,plan=zona.querySelector("[data-plan]");
   const adicional=extras.some(x=>x.id===concepto);
   c.referencia.parentElement.hidden=c.referencia.disabled=!adicional;c.referencia.required=adicional;
@@ -130,17 +131,19 @@ async function cuotasClub(panel,estado,navegar){
    try{
     const simulacion=resultadoClub(await clienteClub.rpc("mi_judo_generar_cuotas",p));
     const validas=simulacion.filas.filter(x=>!x.exclusion),omitidas=simulacion.filas.filter(x=>x.exclusion),total=suma(validas);
-    plan.innerHTML=`<section class="sc-box"><h3>Simulación · ${fecha(dia)}</h3>
+    plan.innerHTML=`<section class="sc-box"><h3>Revisar antes de guardar · ${fecha(dia)}</h3>
       <p>${validas.length} ${validas.length===1?"cargo":"cargos"} · ${omitidas.length} ${omitidas.length===1?"exclusión":"exclusiones"}</p>
       <p>Base ${eur(suma(validas,"base"))} · Descuentos ${eur(suma(validas,"base")-total)}</p>
       <h3>Total · ${eur(total)}</h3><small>Se aplica la opción más favorable sin acumular descuentos. Todavía no se ha guardado ningún cargo.</small>
       ${validas.map(t=>`<div class="eco-fila"><b>${esc(t.nombre)} · ${eur(t.importe)}</b><br>${esc(t.titulo)}<br><small>${esc(t.detalle)}</small></div>`).join("")}
       ${omitidas.length?`<details><summary>Exclusiones (${omitidas.length})</summary>${omitidas.map(t=>`<p>${esc(t.nombre)} · ${esc(t.exclusion)}</p>`).join("")}</details>`:""}
-      ${validas.length?'<button class="button button-dark" data-confirmar-cargos>Confirmar generación</button>':""}</section>`;
+      ${validas.length?'<button class="button button-dark" data-confirmar-cargos>Crear cargos pendientes</button>':""}</section>`;
     const b=plan.querySelector("button");
+    if(b&&validas.length===1)b.textContent="Crear cargo · "+eur(total);
+    plan.scrollIntoView({block:"nearest"});
     if(b)b.onclick=()=>{
      if(!confirm("¿Registrar "+validas.length+(validas.length===1?" cargo por ":" cargos por ")+eur(total)+"? No se realizará ningún cobro."))return;
-     guardar("mi_judo_generar_cuotas",{...p,confirmacion:simulacion},(validas.length===1?"Registrado ":"Registrados ")+validas.length+(validas.length===1?" cargo por ":" cargos por ")+eur(total)+". Consulta el expediente.");
+     guardar("mi_judo_generar_cuotas",{...p,confirmacion:simulacion},(validas.length===1?"Registrado ":"Registrados ")+validas.length+(validas.length===1?" cargo por ":" cargos por ")+eur(total)+". Elige «Cobrar este cargo» cuando recibas el pago.");
     };
    }catch(error){plan.textContent=mensajeClub(error);}
    finally{el.inert=false;}

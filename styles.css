@@ -837,3 +837,12 @@ body:has(.menu31[open]){overflow:hidden}
 .rev312 form{display:flex;flex-wrap:wrap;gap:10px}
 [data-filtro-historial] .par31{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 [data-unico]{width:100%;min-width:0}
+.acciones314{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:#fff;padding:10px 0;z-index:1}
+.acciones314 span{font-size:.875rem}
+.acciones314 button:disabled{opacity:.55}
+.gestion-layout [data-asignar]{border-bottom:1px solid #d5e0e8;padding:10px 0}
+.gestion-layout .act31 [data-act=logro]{width:100%;margin:12px 0}
+.gestion-layout .act31 .sc-tabs{grid-template-columns:1fr 1fr 1.4fr}
+.gestion-layout [data-destino-pago] label{font-weight:bold}
+.gestion-layout [data-destino-pago] select{background:#e8f6f1;border:1px solid #187567}
+.gestion-layout [data-destino-pago] p{font-size:.9rem}

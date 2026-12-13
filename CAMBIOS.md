@@ -1,3 +1,12 @@
+# Mi Judo 2.31.4 · Gestión simplificada
+
+- Temporadas actual y siguiente automáticas al entrar en administración.
+- Tareas de licencias y asignación con acceso a la gestión correspondiente.
+- Fichas de profesores con búsqueda y asignación por casillas.
+- Registro de logros desde Palmarés y nombre de actividad visible.
+- Creación de cargos desde Socios y Cobros. Acceso a deudas, imputación y recibo.
+- Migración 20261213001900_gestion_sencilla.sql. Pruebas locales con datos simulados.
+
 # Mi Judo 2.31.3 · Socios y temporada común
 
 - Calendario de septiembre a agosto compartido por club y federación.
