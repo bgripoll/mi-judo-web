@@ -80,7 +80,7 @@ function operacionesClub(panel,profesores,cargar,estado,columnas){
  const esc=escapeHTML;
  let pagina=estado.pagSocios||0,tam=estado.tamSocios||25,filas=[],modo=false;
  const opciones=(pares)=>pares.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join("");
- zona.innerHTML=`<div class="sc-top"><button class="text-button" data-lote>Seleccionar socios</button><button class="text-button" data-exportar>Exportar listado</button>
+ zona.innerHTML=`<details data-mas316><summary>Más opciones · Seleccionar o exportar</summary><div class="sc-top"><button class="text-button" data-lote>Seleccionar socios</button><button class="text-button" data-exportar>Exportar listado</button>
  <label>Por página <select data-tam>${opciones(["10","25","50","100"].map(x=>[x,x]))}</select></label></div>
  <div data-grupo hidden class="sc-box"><div class="sc-top"><button class="text-button" data-pagina>Marcar página</button><button class="text-button" data-vaciar>Desmarcar todo</button></div>
  <p data-seleccion></p><label>Operación<select data-accion><option value="profesor">Asignar profesor</option><option value="programa">Cambiar programa</option></select></label>
@@ -88,7 +88,7 @@ function operacionesClub(panel,profesores,cargar,estado,columnas){
  <div class="sc-box" data-salida hidden><h3>Listado de socios</h3><label>Incluir<select data-alcance><option value="todos">Todos los resultados filtrados</option><option value="seleccion">Solo los marcados</option><option value="pagina">Página actual</option></select></label>
  <fieldset><legend>Columnas</legend>${columnas.map(([t],i)=>`<label class="marca312"><input type="checkbox" value="${i}" ${i<5?"checked":""}> ${esc(t)}</label>`).join("")}</fieldset>
  <p>Uso interno. Descarga solo los datos que necesites.</p><button class="button button-dark" data-excel>Descargar Excel XML</button></div>
- <p role="status"></p><div data-pag></div>`;
+ </details><p role="status"></p><div data-pag></div>`;
  const $=s=>zona.querySelector(s),aviso=$("[role=status]"),lista=panel.querySelector("[data-resultados-socios]");
  const elegidos=()=>filas.filter(a=>seleccion.has(a.id)),actuales=()=>filas.slice(pagina*tam,(pagina+1)*tam);
  const valor=$("[data-valor]"),accion=$("[data-accion]");

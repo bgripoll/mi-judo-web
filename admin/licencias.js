@@ -59,10 +59,10 @@ const licenciasClub={
  },
  tarjeta(t,i,precios){
   const esc=escapeHTML,p=precios?.[t.id],euros=n=>n==null?"Pendiente":(n/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
-  return `<article class="lf-tarjeta"><small>${t.temporada} · ${this.estados[t.estado]}</small>
+  return `<article class="lf-tarjeta"><div class="sc-top"><small>${t.temporada} · ${this.estados[t.estado]}</small><button class="text-button" data-lic-editar="${i}">${t.modalidad==="historica"?"Clasificar":"Editar licencia"} →</button></div>
    <h4>${this.titulo(t)}</h4><p>${esc(t.federacion)} · ${esc(t.licencia||"Sin número")}</p>
    ${t.caducidad?`<p>Caduca el ${t.caducidad.split("-").reverse().join("/")}</p>`:""}
    ${p?`<p>Tarifa orientativa · <b>${euros(p.importe)}</b><br><small>${esc(p.motivo)}</small></p><p>Coste del club · ${euros(p.coste)}</p>`:""}
-   <button class="text-button" data-lic-editar="${i}">${t.modalidad==="historica"?"Clasificar":"Editar licencia"} →</button></article>`;
+   </article>`;
  }
 };

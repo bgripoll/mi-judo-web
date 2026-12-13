@@ -35,11 +35,20 @@ async function sociosClub(panel,inicio,cargar,estado){
     return "sin";
   }
   const licencias={...licenciasClub.estados,sin:"Sin licencia registrada",historica:"Por clasificar"};
+  const disciplinas={judo:"Judo",ambos:"Judo y defensa personal",defensa:"Defensa personal"};
+  const enClase=new Set((cal.enClase||[]).map(([id,y])=>id+"-"+y));
+  const clase=a=>enClase.has(a.id+"-"+estado.curso);
+  const federado=a=>registros(a).some(t=>t.estado==="confirmada");
+  const indicadores=a=>{
+    const estadoClub=situacion(a);
+    const marca=(si,t)=>`<span class="${si?"si316":""}">${t}</span>`;
+    return `<span class="estados316">${marca(estadoClub==="activo",estadoClub==="activo"?"Activo":"Inactivo")}${marca(federado(a),federado(a)?"Federado":"No federado")}${marca(clase(a),clase(a)?"Con clases":"Sin clases")}</span>`;
+  };
   const socios=filas.map(a=>({
-    ...a,nivel:Math.max(0,...a.grados_aprobados.map(g=>niveles.indexOf(texto(g.grado)))),
+    ...a,practica:cal.disciplinas?.[a.id]||"judo",nivel:Math.max(0,...a.grados_aprobados.map(g=>niveles.indexOf(texto(g.grado)))),
     docente:personas.get(a.profesor)||"Sin asignar",
     familia:a.vinculos_familiares.map(v=>personas.get(v.familiar)||"Cuenta vinculada")
-  }));
+  })).sort((a,b)=>a.apellidos.localeCompare(b.apellidos,"es",{sensitivity:"base"})||a.nombre.localeCompare(b.nombre,"es",{sensitivity:"base"}));
   function opciones(pares){
     return pares.map(([v,n])=>`<option value="${esc(String(v))}">${esc(n)}</option>`).join("");
   }
@@ -52,7 +61,7 @@ async function sociosClub(panel,inicio,cargar,estado){
   }
   const resumenLic=a=>registros(a).map(t=>(licenciasClub.tipos[t.modalidad]?.split(" · ")[0]||"Histórica")+" · "+licencias[t.estado]).join(" · ")||licencias.sin;
   function ir(filtro){
-    Object.assign(estado,{pagSocios:0,q:"",situacion:"",nivel:"",prof:"",lic:"",modalidad:"",programa:"",vinculo:"",orden:"nombre",...filtro});
+    Object.assign(estado,{pagSocios:0,q:"",asistencia:"",fed:"",disc:"",situacion:"",nivel:"",prof:"",lic:"",modalidad:"",programa:"",vinculo:"",orden:"nombre",...filtro});
     cargar("alumnos");
   }
   const nuevo='<button class="button button-dark" data-nuevo-socio>＋ Nuevo socio</button>';
@@ -122,16 +131,19 @@ async function sociosClub(panel,inicio,cargar,estado){
   panel.innerHTML=`<div data-lista-alumnos><div class="sc-top"><h2>Socios</h2>${nuevo}</div>
     ${estado.revisionLic?'<p class="nota31">Elige un socio. Se abrirá la licencia para actualizar el estado o indicar la modalidad. Guarda los cambios al terminar.</p>':""}
     <form class="sc-box"><input type="search" name="q" aria-label="Buscar socio" placeholder="Nombre, familiar o licencia">
-    ${temporada}<div data-filtros-activos></div><details><summary>Filtros y orden</summary><div class="sc-filtros">
+    <div class="controles316">${temporada}<div data-filtros-activos></div><details><summary>Filtros y orden</summary><div class="sc-filtros">
     ${[
-      ["situacion","Situación del socio",Object.entries(situaciones)],
+      ["situacion","Situación del socio",[["inactivo","Inactivos (todos)"],...Object.entries(situaciones)]],
+      ["asistencia","Clases",[["si","Con clases"],["no","Sin clases"]]],
+      ["fed","Federación",[["si","Federado"],["no","No federado"]]],
+      ["disc","Disciplina",Object.entries(disciplinas)],
       ["nivel","Cinturón",gradosDocencia.map((n,i)=>[i,n])],
       ["prof","Profesor",[["sin","Sin asignar"],...[...new Set(socios.map(a=>a.profesor).filter(Boolean))].map(id=>[id,personas.get(id)||"Sin nombre"])]],
-      ["modalidad","Modalidad",Object.entries(licenciasClub.tipos)],["lic","Estado de licencia",Object.entries(licencias)],["programa","Programa",Object.entries(alcancesEstudio)],
+      ["modalidad","Tipo de licencia",Object.entries(licenciasClub.tipos)],["lic","Estado de licencia",Object.entries(licencias)],["programa","Programa",Object.entries(alcancesEstudio)],
       ["vinculo","Acceso",[["familia","Con familiar"],["propia","Con cuenta propia"],["sin","Sin cuenta ni familiar"]]],
       ["orden","Orden",[["nombre","Apellidos"],["grado","Cinturón"]]]
     ].map(([k,t,pares])=>`<label>${t}<select name="${k}">${k==="orden"?"":'<option value="">Todos</option>'}${opciones(pares)}</select></label>`).join("")}</div></details>
-    <div class="sc-top"><small role="status"></small><button type="reset" class="text-button">Limpiar</button></div></form>
+    </div><div class="sc-top"><small role="status"></small><button type="reset" class="text-button">Limpiar</button></div></form>
     <div data-operaciones></div><div data-resultados-socios></div></div><div data-expediente hidden></div>`;
   const form=panel.querySelector("form"),lista=panel.firstElementChild,exp=panel.lastElementChild;
   for(const c of form.elements)if(c.name&&estado[c.name]!=null){
@@ -140,14 +152,15 @@ async function sociosClub(panel,inicio,cargar,estado){
   const mostrarSocios=operacionesClub(panel,profesores,cargar,estado,[
     ["Nombre",a=>a.nombre],["Apellidos",a=>a.apellidos],["Cinturón",a=>gradosDocencia[a.nivel]],
     ["Profesor",a=>a.docente],["Situación",a=>situaciones[situacion(a)]],["Temporada",()=>estado.curso?curso(estado.curso):""],
-    ["Licencias",resumenLic],["Programa",a=>alcancesEstudio[a.alcance]],["Acceso familiar",a=>a.familia.length?"Sí":"No"]
+    ["Disciplina",a=>disciplinas[a.practica]],["Clases",a=>clase(a)?"Con clases":"Sin clases"],["Licencias",resumenLic],["Programa",a=>alcancesEstudio[a.alcance]],["Acceso familiar",a=>a.familia.length?"Sí":"No"]
   ]);
   function filtrar(){
     Object.assign(estado,Object.fromEntries(new FormData(form)));
     const f=estado;
     const visibles=socios.filter(a=>
-      (!f.q||texto([a.nombre,a.apellidos,...a.familia,...a.temporadas_federadas.map(t=>t.licencia)].join(" ")).includes(texto(f.q)))&&
-      (!f.situacion||situacion(a)===f.situacion)&&(!f.prof||(a.profesor||"sin")===f.prof)&&(!f.nivel||String(a.nivel)===f.nivel)&&((!f.lic&&!f.modalidad)||coincide(a,f.lic,f.modalidad))&&
+      (!f.q||texto([a.nombre,a.apellidos,a.nombre,...a.familia,...a.temporadas_federadas.map(t=>t.licencia)].join(" ")).includes(texto(f.q)))&&
+      (!f.asistencia||clase(a)===(f.asistencia==="si"))&&(!f.fed||federado(a)===(f.fed==="si"))&&(!f.disc||a.practica===f.disc)&&
+      (!f.situacion||(f.situacion==="inactivo"?situacion(a)!=="activo":situacion(a)===f.situacion))&&(!f.prof||(a.profesor||"sin")===f.prof)&&(!f.nivel||String(a.nivel)===f.nivel)&&((!f.lic&&!f.modalidad)||coincide(a,f.lic,f.modalidad))&&
       (!f.programa||a.alcance===f.programa)&&(!f.vinculo||(f.vinculo==="familia"?a.familia.length:f.vinculo==="propia"?a.usuario:!a.usuario&&!a.familia.length)));
     if(f.orden==="grado")visibles.sort((a,b)=>a.nivel-b.nivel);
     form.querySelector("small").textContent=visibles.length+" de "+socios.length+" socios";
@@ -159,8 +172,11 @@ async function sociosClub(panel,inicio,cargar,estado){
       b.onclick=()=>{s.selectedIndex=0;filtrar();};return b;
     }));
     mostrarSocios(visibles,(a,i)=>`<button class="sc-socio" data-socio="${i}" style="--cinta:${a.nivel?grados[a.nivel-1].color:"#d5dfe6"}">
-      <strong>${esc(a.nombre+" "+a.apellidos)}</strong><small>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</small>
-      <small>${situaciones[situacion(a)]} · ${a.nacimiento===null?"Datos pendientes · ":""}Licencia · ${resumenLic(a)}${a.familia.length?" · Con familiar":""}</small></button>`,abrir);
+      <strong>${esc(a.apellidos+", "+a.nombre)}</strong>${indicadores(a)}
+      <small>${disciplinas[a.practica]} · ${gradosDocencia[a.nivel]} · ${esc(a.docente)}</small>
+      ${situacion(a)!=="activo"?"<small>"+situaciones[situacion(a)]+"</small>":""}
+      ${registros(a).filter(t=>["tramite","pendiente"].includes(t.estado)).map(t=>`<small>${licenciasClub.tipos[t.modalidad]?.split(" · ")[0]||"Licencia"} · ${licencias[t.estado]}</small>`).join("")}
+      ${a.nacimiento===null?"<small>Datos pendientes</small>":""}</button>`,abrir);
   }
   form.oninput=filtrar;form.onsubmit=e=>e.preventDefault();form.onreset=e=>{e.preventDefault();form.elements.q.value="";form.querySelectorAll("details select").forEach(s=>s.selectedIndex=0);filtrar();};
   filtrar();
@@ -177,7 +193,7 @@ async function sociosClub(panel,inicio,cargar,estado){
       const fin=c.fin<hoy?c.fin:hoy;
       if(inicio>fin)return "<p>La ficha no admite movimientos en estas fechas.</p>";
       return `<form class="club-form" data-movimiento="${accion}">
-        <label>Fecha de ${acciones[accion].toLowerCase()}<input type="date" class="catalog-input" name="dia" min="${inicio}" max="${fin}" required></label>
+        <label>Fecha de ${acciones[accion].toLowerCase()}<input type="date" class="catalog-input" name="dia" value="${fin}" min="${inicio}" max="${fin}" required></label>
         <small>${accion==="baja"?"La baja suspende las clases activas. ":""}La licencia, los cobros anteriores y el acceso a la app se conservan.</small>
         <button class="button button-dark">Registrar ${acciones[accion].toLowerCase()}</button><p role="status"></p></form>`;
     };
@@ -207,23 +223,27 @@ async function sociosClub(panel,inicio,cargar,estado){
     window.scrollTo(0,0);
     exp.firstElementChild.onclick=()=>{exp.hidden=true;lista.hidden=false;exp.replaceChildren();window.scrollTo(0,y);};
     const zona=exp.lastElementChild;
-    if(!a){
-        const familias=resultadoClub(await clienteClub.rpc("mi_judo_familias_activas"));
-        return altaSocio(zona,profesores,familias,cargar);
-      }
     try{
-      const datos=a?await datosFichaSupabase(a.id):null;
+      if(!a){
+        const familias=resultadoClub(await clienteClub.rpc("mi_judo_familias_activas"));
+        return altaSocio(zona,profesores,familias,cargar,actual.temporada,estado);
+      }
+      const datos=await datosFichaSupabase(a.id);
       if(datos.temporadas.length)datos.precios=resultadoClub(await clienteClub.rpc("mi_judo_importes_licencias",{ficha:a.id}));
 
       if(!zona.isConnected)return;
       zona.innerHTML=`<section class="sc-box"><h2>${a?esc(a.nombre+" "+a.apellidos):"Nuevo socio"}</h2>
-      ${a?`<p>${gradosDocencia[a.nivel]} · ${esc(a.docente)}</p>
-      <div class="sc-tabs">${["Resumen","Datos","Familia","Deporte","Club"].map((n,i)=>`<button data-tab-socio="${i}">${n}</button>`).join("")}</div>
-      <div data-hoja><div class="rapidas31"><button class="text-button" data-crear-cargo>Crear cargo</button><button class="text-button" data-exp-economico>Ver deudas</button><button class="text-button" data-cobrar-socio>Registrar cobro</button></div>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),resumenLic(a)],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
-      <div data-hoja hidden>${mostrarDatosFichaClub(a,datos,true)}<details><summary>Editar ficha</summary>${formularioFichaSupabase(a,profesores)}</details></div>
-      <div data-hoja hidden>${a.familia.map(n=>`<p>${esc(n)}</p>`).join("")||"<p>Sin familiares vinculados.</p>"}<button class="text-button" data-abrir-familias>Gestionar vínculos →</button></div>
-      <div data-hoja hidden><h3>Grados aprobados</h3>${listadoGradosFichaClub(datos.grados)}<h3>Licencias</h3>
-      ${datos.temporadas.map((t,i)=>licenciasClub.tarjeta(t,i,datos.precios)).join("")||"<p>Sin temporadas registradas.</p>"}${formularioHistorialSupabase(true)}</div><div data-hoja data-club-socio hidden></div>`:formularioFichaSupabase(null,profesores)}
+      <small>${curso(estado.curso)} · ${disciplinas[a.practica]} · ${gradosDocencia[a.nivel]} · ${esc(a.docente)}</small>
+      ${indicadores(a)}
+      <div class="sc-tabs">${["Resumen","Datos","Familia","Licencias y grados","Club"].map((n,i)=>`<button data-tab-socio="${i}">${n}</button>`).join("")}</div>
+      <div data-hoja><div class="atajos316">
+      <button data-editar316>Editar ficha</button><button data-clases316>Gestionar clases</button>
+      <button data-lic316>Nueva licencia</button><button data-estado316>${({activo:"Gestionar baja",renovar:"Renovar",baja:"Reactivar",sin:"Gestionar alta"})[situacion(a)]}</button></div>
+      <div class="rapidas31"><button class="text-button" data-crear-cargo>Crear cargo</button><button class="text-button" data-exp-economico>Ver deudas</button><button class="text-button" data-cobrar-socio>Registrar cobro</button></div>${listaDatosPerfil([["Club "+(estado.curso?curso(estado.curso):""),situaciones[situacion(a)]],["Programa",alcancesEstudio[a.alcance]],["Licencia "+(estado.curso?curso(estado.curso):""),resumenLic(a)],["Cuenta propia",a.usuario?"Vinculada":"Sin vincular"],["Familiares",String(a.familia.length)]])}</div>
+      <div data-hoja hidden><details data-editor316><summary>Editar ficha</summary>${formularioFichaSupabase(a,profesores)}</details>${mostrarDatosFichaClub(a,datos,true)}</div>
+      <div data-hoja hidden><button class="text-button" data-abrir-familias>Gestionar vínculos →</button>${a.familia.map(n=>`<p>${esc(n)}</p>`).join("")||"<p>Sin familiares vinculados.</p>"}</div>
+      <div data-hoja hidden>${formularioHistorialSupabase(true)}<h3>Licencias</h3>
+      ${datos.temporadas.map((t,i)=>licenciasClub.tarjeta(t,i,datos.precios)).join("")||"<p>Sin temporadas registradas.</p>"}<h3>Grados aprobados</h3>${listadoGradosFichaClub(datos.grados)}</div><div data-hoja data-club-socio hidden></div>
       <p role="status"></p></section>`;
       const tabs=zona.querySelectorAll("[data-tab-socio]");
       tabs.forEach((b,i)=>b.onclick=()=>{
@@ -231,6 +251,10 @@ async function sociosClub(panel,inicio,cargar,estado){
         zona.querySelectorAll("[data-hoja]").forEach((h,j)=>h.hidden=j!==i);
       });
       const origen=tab=>{estado.origen={id:a.id,nombre:a.nombre+" "+a.apellidos,tab};};
+      zona.querySelector("[data-editar316]").onclick=()=>{tabs[1].click();zona.querySelector("[data-editor316]").open=true;};
+      zona.querySelector("[data-clases316]").onclick=()=>{origen(0);estado.clasesPara=a.id;cargar("cuotas");};
+      zona.querySelector("[data-estado316]").onclick=()=>tabs[4].click();
+      zona.querySelector("[data-lic316]").onclick=()=>{tabs[3].click();const form=zona.querySelector("[data-guardar-temporada]");if(form.elements.registro.value){if(!confirm("¿Salir de la edición y abrir una licencia nueva?"))return;form.elements.registro.value="";form.elements.registro.onchange();}form.closest("details").open=true;};
       zona.querySelector("[data-crear-cargo]").onclick=()=>{origen(0);estado.generarPara=a.id;cargar("cuotas");};
       zona.querySelector("[data-exp-economico]").onclick=()=>{origen(0);estado.economico=a.id;cargar("cuotas");};
       zona.querySelector("[data-cobrar-socio]").onclick=()=>{origen(0);estado.cobrar=a.id;cargar("cobros");};
@@ -259,10 +283,12 @@ async function sociosClub(panel,inicio,cargar,estado){
   if(estado.nuevo){delete estado.nuevo;abrir(null);}
 }
 
-function altaSocio(zona,profesores,familias,cargar){
+function altaSocio(zona,profesores,familias,cargar,curso,estado){
+  const terminar=id=>{estado.curso=String(curso);estado.reabrir=id;estado.tab=0;cargar("alumnos");};
 
-  zona.innerHTML=`<section class="sc-box"><h2>Nuevo socio</h2>
+  zona.innerHTML=`<section class="sc-box"><h2>Nuevo socio</h2><p>Alta activa · ${curso}/${curso+1}. El pago, la licencia y las clases se gestionan por separado.</p>
   <form class="club-form" data-guardar-ficha>
+    <input type="hidden" name="curso" value="${curso}">${selectorDisciplinaClub()}
     <label>Nombre del alumno<input name="nombres" required maxlength="100"></label>
     <label>Apellidos<input name="apellidos_alumno" required maxlength="160"></label>
     <label>Profesor<select name="profesor_asignado" required><option value="">Selecciona un profesor</option></select></label>
@@ -273,10 +299,10 @@ function altaSocio(zona,profesores,familias,cargar){
     <label><span data-correo></span><input name="correo_destino" type="email" required maxlength="254"></label>
     <label>Cuenta familiar<select name="responsable" required><option value="">Selecciona un familiar</option></select></label>
     <p data-ayuda></p><button class="button button-dark"></button>
-  </form><p role="status"></p><button class="text-button" data-terminar hidden>Ir a socios →</button>
-  <details><summary>Alta manual sin invitación</summary>${formularioFichaSupabase(null,profesores)}<p role="status"></p></details></section>`;
+  </form><p role="status"></p><button class="text-button" data-terminar hidden>Abrir ficha →</button>
+  <details><summary>Alta manual sin invitación</summary>${formularioFichaSupabase(null,profesores,curso)}<p role="status"></p></details></section>`;
   const f=zona.querySelector("form"), c=f.elements, aviso=zona.querySelector("[role=status]");
-  conectarFichaSupabase(zona.querySelector("details"),null,null,()=>cargar("alumnos"));
+  conectarFichaSupabase(zona.querySelector("details"),null,null,terminar);
   profesores.forEach(p=>c.profesor_asignado.add(new Option(p.cuentas_club.nombre,p.usuario)));
   Object.entries(alcancesEstudio).forEach(([id,t])=>c.programa.add(new Option(t,id)));
   familias.forEach(p=>c.responsable.add(new Option(p.nombre+" · "+p.correo,p.usuario)));
@@ -295,11 +321,11 @@ function altaSocio(zona,profesores,familias,cargar){
   conectarEnvioClub(f,aviso,async d=>{
     if(d.modo==="existente"&&!confirm("¿Dar acceso a "+c.responsable.selectedOptions[0].text+" a la ficha de "+d.nombres+" "+d.apellidos_alumno+"?"))throw Error("Vinculación cancelada.");
     aviso.textContent="Guardando ficha…";
-    const ficha=resultadoClub(await clienteClub.rpc("mi_judo_alta_breve",{correo_destino:null,responsable:null,...d}));
+    const ficha=resultadoClub(await clienteClub.rpc("mi_judo_ficha_socio",{datos:d}));
     zona.querySelector("details").hidden=f.hidden=true;
     const fin=zona.querySelector("[data-terminar]");
-    fin.hidden=false;fin.onclick=()=>cargar("alumnos");
-    zona.closest("[data-expediente]").firstElementChild.onclick=fin.onclick;
+    fin.hidden=false;fin.onclick=()=>terminar(ficha);
+    zona.closest("[data-expediente]").firstElementChild.onclick=()=>cargar("alumnos");
     if(d.modo==="existente")return "Ficha guardada y vinculada. El familiar puede completar los datos desde Mi perfil.";
     aviso.textContent="Ficha guardada. Enviando invitación…";
     try{

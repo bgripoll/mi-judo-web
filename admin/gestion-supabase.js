@@ -235,6 +235,9 @@ async function iniciarGestionSupabase(){
       window.scrollTo(0,0);return;
     }
 
+    if(ruta==="alumnos"){
+      for(const k of ["q","situacion","asistencia","fed","disc","nivel","prof","lic","modalidad","programa","vinculo","orden","pagSocios"])delete estado[k];
+    }
     delete estado.origen;delete estado.revisionLic;cargar(ruta);
   });
   mostrarAvisoPendientesClub();
@@ -472,8 +475,12 @@ async function pintarAlumnosSupabase(destino,admin,citaInicial=null){
     if(ficha)await abrir(ficha,citaInicial);
   }
 }
-function formularioFichaSupabase(ficha,profesores){
+function selectorDisciplinaClub(valor="judo"){
+  return `<label>Disciplina<select name="practica">${Object.entries({judo:"Judo",ambos:"Judo y defensa personal",defensa:"Defensa personal"}).map(([k,t])=>`<option value="${k}" ${valor===k?"selected":""}>${t}</option>`).join("")}</select></label>`;
+}
+function formularioFichaSupabase(ficha,profesores,curso){
   return `<form class="club-form" data-guardar-ficha>
+    ${curso?`<input type="hidden" name="curso" value="${+curso}">`:""}${curso||ficha?.practica?selectorDisciplinaClub(ficha?.practica):""}
     <label>Nombre<input class="catalog-input" name="nombres" required value="${escapeHTML(ficha?.nombre??"")}"></label>
     <label>Apellidos<input class="catalog-input" name="apellidos_alumno" required value="${escapeHTML(ficha?.apellidos??"")}"></label>
     <label>Fecha de nacimiento<input class="catalog-input" name="fecha_nacimiento" type="date" required value="${escapeHTML(ficha?.nacimiento??"")}"></label>
@@ -509,6 +516,10 @@ function conectarEnvioClub(form,aviso,operar,actualizar){
 function conectarFichaSupabase(detalle,ficha,actuales,actualizar){
   const aviso=detalle.querySelector("[role=status]");
   conectarEnvioClub(detalle.querySelector("[data-guardar-ficha]"),aviso,async datos=>{
+    if(datos.practica){
+      const id=resultadoClub(await clienteClub.rpc("mi_judo_ficha_socio",{datos:{...datos,ficha:ficha?.id??null}}));
+      return ficha?{...ficha,id}:id;
+    }
     resultadoClub(await clienteClub.rpc("mi_judo_guardar_alumno",{...datos,ficha:ficha?.id??null,profesor_asignado:datos.profesor_asignado||null}));
     if(ficha)return {...ficha,nombre:datos.nombres,apellidos:datos.apellidos_alumno,nacimiento:datos.fecha_nacimiento,
       profesor:datos.profesor_asignado||null,alcance:datos.programa};

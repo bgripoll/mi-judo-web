@@ -1,3 +1,9 @@
+# Mi Judo 2.31.6 · Gestión de socios
+
+- Alta en la temporada vigente desde la ficha manual o con invitación.
+- Directorio por apellidos y nombre con indicadores y filtros de actividad, clases, disciplina y federación.
+- Acciones de edición, licencias, clases, familia y economía desde la parte superior de la ficha.
+
 # Mi Judo 2.31.5 · Cargos automáticos
 
 - Activación por temporada para cuota de club, clases, licencias, campeonatos, cursos y exámenes.

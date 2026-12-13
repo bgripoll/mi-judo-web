@@ -846,3 +846,18 @@ body:has(.menu31[open]){overflow:hidden}
 .gestion-layout [data-destino-pago] label{font-weight:bold}
 .gestion-layout [data-destino-pago] select{background:#e8f6f1;border:1px solid #187567}
 .gestion-layout [data-destino-pago] p{font-size:.9rem}
+
+.estados316{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.estados316 span{font-size:12px;font-weight:600;background:#eff2f5;color:#46596b;border-radius:8px;padding:5px 7px}
+.estados316 .si316{background:#def4ea;color:#075e48}
+.atajos316{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.atajos316 button{background:#e5f3f0;color:#09584f;font:inherit;font-weight:600;font-size:14px;min-height:46px;border:0;border-radius:10px;cursor:pointer}
+[data-expediente] .sc-tabs{justify-content:flex-start;gap:6px}
+[data-expediente] .sc-tabs button{padding:5px 7px;font-size:14px}
+.controles316{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:6px 0}
+.controles316 label{font-size:13px}
+.controles316 details[open],.controles316 [data-filtros-activos]:not(:empty){width:100%}
+.controles316 [data-filtros-activos]:empty{display:none}
+[data-mas316] summary{font-size:14px;color:#075e48;padding:9px 0;cursor:pointer}
+[data-lista-alumnos] form.sc-box{padding:10px;margin-bottom:0}
+[data-operaciones] p:empty{display:none}

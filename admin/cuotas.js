@@ -12,6 +12,7 @@ async function cuotasClub(panel,estado,navegar){
  let curso=tarifas.find(t=>t.temporada===+estado.curso)||tarifas.find(t=>t.inicio<=cal.hoy&&t.fin>=cal.hoy)||tarifas[0];
  let ficha=estado.economico||"",vista=ficha?"expediente":"generar",dia,datos,peticion=0,concepto="club";
  delete estado.economico;
+ if(estado.clasesPara){ficha=estado.clasesPara;delete estado.clasesPara;vista="clases";}
  if(estado.generarPara){ficha=estado.generarPara;delete estado.generarPara;vista="generar";}
  function fechaInicial(){dia=cal.hoy<curso.inicio?curso.inicio:cal.hoy>curso.fin?curso.fin:cal.hoy;}
  fechaInicial();
